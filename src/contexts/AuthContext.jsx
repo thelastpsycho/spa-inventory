@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { supabase } from '../lib/supabaseClient'
+import { hasPermission } from '../utils/permissions'
 
 const AuthContext = createContext(null)
 
@@ -90,12 +91,21 @@ export const AuthProvider = ({ children }) => {
     setUser(null)
   }
 
+  const refreshProfile = async () => {
+    const { data } = await supabase.auth.getUser()
+    if (data?.user) setUser(await loadProfile(data.user))
+  }
+
+  const can = (resource, level = 'view') => hasPermission(user, resource, level)
+
   const value = {
     user,
     loading,
     login,
     register,
     logout,
+    refreshProfile,
+    can,
     isAuthenticated: !!user,
   }
 

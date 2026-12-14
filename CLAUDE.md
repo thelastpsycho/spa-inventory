@@ -60,9 +60,49 @@ application-layer logic in the old Laravel app now lives either in
 - **Auth**: Supabase Auth + a `profiles` table (`id` = `auth.users.id`).
   `handle_new_user()` auto-creates a profile row on signup via a trigger on
   `auth.users`. Row Level Security is enabled on every table; all business
-  tables are readable/writable by any `authenticated` user (there was never a
-  real admin/staff permission split), while `profiles` restricts rows to
-  their owner.
+  tables (therapists, rooms, treatments, products, bookings, booking_products)
+  are still readable/writable by any `authenticated` user — permission
+  checks for *those* live entirely in the frontend (see below), not in RLS.
+- **Permissions**: `profiles.permissions` is a jsonb matrix,
+  `{ "<resource>": { "level": "none" | "view" | "manage" } }`, for resources
+  `calendar`, `therapists`, `rooms`, `treatments`, `products`, `statistics`,
+  `users` (Dashboard has no gate — every authenticated user lands there).
+  `src/utils/permissions.js` defines the resource list and
+  `hasPermission(user, resource, level)`; `AuthContext` exposes it as
+  `can(resource, level)`. `App.jsx` gates routes with it and `Layout.jsx`
+  filters the sidebar with it — this is UI-only enforcement, consistent with
+  the business tables above.
+  `profiles` itself is the one place this *is* enforced in the database,
+  since UI gating alone can't stop someone from calling supabase-js directly:
+  any authenticated user can read all profiles, but only someone with
+  `users: manage` can update another user's row (RLS policy), and a
+  `profiles_guard_self_update` trigger pins `role`/`permissions`/`is_active`
+  back to their prior values if a user without `users: manage` updates their
+  own row (closing the gap where the "update own profile" policy would
+  otherwise let anyone self-escalate). New signups default to minimal
+  permissions (`dashboard`/`calendar` view only) except the very first user
+  ever created, who bootstraps as a full-access admin — see
+  `handle_new_user()` in
+  `supabase/migrations/20261214000000_user_permissions.sql`.
+- **Admin user actions (create / reset password)**: creating another user's
+  account or setting their password outright needs `auth.admin.createUser` /
+  `auth.admin.updateUserById`, which require the service_role key — the
+  frontend only ever holds the anon/publishable key. These two actions are
+  proxied through a Supabase Edge Function,
+  `supabase/functions/admin-users/index.ts`, which re-checks the caller's
+  `users: manage` permission itself (never trust the frontend gate alone)
+  before using a service-role client for the privileged call. Deploy/update
+  it with `supabase functions deploy admin-users` — `SUPABASE_URL`,
+  `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected
+  automatically by the Edge Functions runtime, no manual secret needed.
+  `src/services/api.js`'s `adminUserAPI` wraps `supabase.functions.invoke`
+  for this; `Users.jsx`'s "Create User" button and the "Reset password…"
+  control in its edit modal are the only callers. Self-service password
+  changes (any user changing their *own* password) don't need any of this —
+  `authAPI.updatePassword` just calls `supabase.auth.updateUser({ password })`
+  with the anon key, used by `src/pages/Profile.jsx` (reachable by clicking
+  your own avatar in the sidebar), which also lets a user edit their own
+  name and see (read-only) their permission matrix.
 
 **`src/services/api.js`** wraps `supabase-js` calls behind the same
 shape the old axios client used (`{ data }` on success, thrown `Error` with

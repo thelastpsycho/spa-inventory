@@ -38,6 +38,39 @@ export const authAPI = {
       error: result.error,
     })
   },
+  updatePassword: async (password) => {
+    const result = await supabase.auth.updateUser({ password })
+    return unwrap(result)
+  },
+}
+
+// Privileged actions that can't run with the anon key — proxied through the
+// admin-users Edge Function, which holds the service_role key server-side.
+const invokeAdminUsers = async (body) => {
+  const { data, error } = await supabase.functions.invoke('admin-users', { body })
+  if (error) {
+    let message = error.message
+    try {
+      const details = await error.context?.json()
+      if (details?.error) message = details.error
+    } catch {
+      // response body wasn't JSON (or already consumed) — fall back to error.message
+    }
+    const err = new Error(message)
+    err.response = { data: { message } }
+    throw err
+  }
+  if (data?.error) {
+    const err = new Error(data.error)
+    err.response = { data: { message: data.error } }
+    throw err
+  }
+  return { data: data?.data }
+}
+
+export const adminUserAPI = {
+  create: (payload) => invokeAdminUsers({ action: 'createUser', ...payload }),
+  resetPassword: (userId, password) => invokeAdminUsers({ action: 'resetPassword', userId, password }),
 }
 
 export const bookingAPI = {
@@ -154,6 +187,17 @@ export const productAPI = {
       return { data: data.filter((p) => p.quantity <= p.reorder_level) }
     }
     return { data }
+  },
+}
+
+export const userAPI = {
+  getAll: async () => {
+    const result = await supabase.from('profiles').select('*').order('created_at')
+    return unwrap(result)
+  },
+  update: async (id, data) => {
+    const result = await supabase.from('profiles').update(sanitize(data)).eq('id', id).select().single()
+    return unwrap(result)
   },
 }
 
