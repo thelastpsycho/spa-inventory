@@ -137,6 +137,33 @@ export const bookingAPI = {
   },
 }
 
+const BLOCK_SELECT = '*, room:rooms(*), therapist:therapists(*)'
+
+export const blockAPI = {
+  getAll: async (params = {}) => {
+    let query = supabase.from('blocks').select(BLOCK_SELECT).is('deleted_at', null)
+    if (params.start && params.end) {
+      // overlap: block starts before the range ends AND ends after the range starts
+      query = query.lt('start_time', params.end).gt('end_time', params.start)
+    }
+    const result = await query.order('start_time')
+    return unwrap(result)
+  },
+  // One request, many rows — each row is one resource (room or therapist)
+  // for one day/range, computed by the caller (see BlockModal).
+  createBulk: async (rows) => {
+    const result = await supabase.from('blocks').insert(rows.map(sanitize)).select(BLOCK_SELECT)
+    return unwrap(result)
+  },
+  delete: async (id) => {
+    const result = await supabase
+      .from('blocks')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', id)
+    return unwrap({ data: { message: 'Block removed' }, error: result.error })
+  },
+}
+
 const makeResourceAPI = (table) => ({
   getAll: async () => {
     const result = await supabase

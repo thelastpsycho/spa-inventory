@@ -142,6 +142,24 @@ export const normalizeBooking = (b) => {
   }
 }
 
+/** Turn an API block row into what the calendar renders. */
+export const normalizeBlock = (bl) => {
+  const start = parseTs(bl.start_time)
+  const end = parseTs(bl.end_time)
+  return {
+    id: bl.id,
+    raw: bl,
+    start,
+    end,
+    duration: Math.max(1, Math.round((end - start) / 60000)),
+    reason: bl.reason,
+    room: bl.room,
+    therapist: bl.therapist,
+    roomId: bl.room_id,
+    therapistId: bl.therapist_id,
+  }
+}
+
 /**
  * Side-by-side layout for overlapping bookings in one column.
  * Returns the bookings with `lane` and `lanes` added.

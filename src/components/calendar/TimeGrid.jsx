@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DAY_START_HOUR, DAY_END_HOUR, DAY_START_MIN, DAY_END_MIN, SLOT_MIN, PX_PER_MIN, SNAP_MIN, GRID_HEIGHT,
-  statusOf, therapistColorOf, minutesOfDay, minToHHMM, layoutLanes,
+  statusOf, therapistColorOf, minutesOfDay, minToHHMM, layoutLanes, startOfDay, addDays,
 } from './calendarUtils'
 
 const gridBackground = {
@@ -22,15 +22,15 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
  * onMove(booking, { start: Date, roomId }) / onResize(booking, minutes) / onSlotClick(col, minutes)
  */
 const TimeGrid = ({
-  columns, bookingsByCol, selectedId, now, minColWidth = 140, compact = false,
-  onSelect, onSlotClick, onMove, onResize,
+  columns, bookingsByCol, blocksByCol = {}, selectedId, now, minColWidth = 140, compact = false,
+  onSelect, onSlotClick, onMove, onResize, onRangeSelect, onBlockClick,
 }) => {
   const [drag, setDrag] = useState(null)
   const dragRef = useRef(null)
   const justDragged = useRef(false)
   const scrollRef = useRef(null)
   const latest = useRef({})
-  latest.current = { columns, onSelect, onMove, onResize }
+  latest.current = { columns, onSelect, onMove, onResize, onSlotClick, onRangeSelect }
 
   // Scroll to "now" (today) or 08:00 when the visible columns change
   const colSig = columns.map((c) => c.key).join('|')
@@ -67,7 +67,23 @@ const TimeGrid = ({
       dragRef.current = null
       setDrag(null)
       if (!d) return
-      const { columns: cols, onSelect: select, onMove: move, onResize: resize } = latest.current
+      const {
+        columns: cols, onSelect: select, onMove: move, onResize: resize,
+        onSlotClick: slotClick, onRangeSelect: rangeSelect,
+      } = latest.current
+      if (d.mode === 'range') {
+        justDragged.current = true
+        setTimeout(() => { justDragged.current = false }, 0)
+        const col = cols.find((c) => c.key === d.colKey)
+        if (!d.moved) {
+          slotClick?.(col, d.startMin)
+          return
+        }
+        const lo = clamp(Math.min(d.startMin, d.startMin + d.deltaMin), DAY_START_MIN, DAY_END_MIN - SNAP_MIN)
+        const hi = clamp(Math.max(d.startMin, d.startMin + d.deltaMin) + SNAP_MIN, DAY_START_MIN + SNAP_MIN, DAY_END_MIN)
+        rangeSelect?.(col, lo, hi)
+        return
+      }
       if (!d.moved) {
         select?.(d.booking.id)
         return
@@ -126,10 +142,20 @@ const TimeGrid = ({
     setDrag(d)
   }
 
-  const handleColumnClick = (e, col) => {
-    if (justDragged.current || e.target !== e.currentTarget) return
-    const minutes = DAY_START_MIN + Math.floor(e.nativeEvent.offsetY / PX_PER_MIN / SLOT_MIN) * SLOT_MIN
-    onSlotClick?.(col, clamp(minutes, DAY_START_MIN, DAY_END_MIN - SLOT_MIN))
+  // Empty-grid pointerdown: plain click still creates a booking at that
+  // slot (unchanged behavior); dragging selects a range for bulk-blocking.
+  const beginRangeSelect = (e, col) => {
+    if (e.button !== 0 || e.target !== e.currentTarget || justDragged.current) return
+    e.preventDefault()
+    const rect = e.currentTarget.getBoundingClientRect()
+    const minutes = DAY_START_MIN + Math.floor((e.clientY - rect.top) / PX_PER_MIN / SLOT_MIN) * SLOT_MIN
+    const d = {
+      mode: 'range', colKey: col.key,
+      startMin: clamp(minutes, DAY_START_MIN, DAY_END_MIN - SLOT_MIN),
+      startX: e.clientX, startY: e.clientY, deltaMin: 0, moved: false,
+    }
+    dragRef.current = d
+    setDrag(d)
   }
 
   const laidOut = useMemo(() => {
@@ -215,6 +241,46 @@ const TimeGrid = ({
     )
   }
 
+  const renderBlock = (bl, col) => {
+    // A multi-day block's start/end may fall outside this column's day —
+    // clamp to [00:00, 24:00) of the day being rendered so it doesn't
+    // position itself using a different day's time-of-day.
+    const dayStart = startOfDay(col.date)
+    const dayEnd = addDays(dayStart, 1)
+    const effStart = bl.start < dayStart ? dayStart : bl.start
+    const effEnd = bl.end > dayEnd ? dayEnd : bl.end
+    const startMin = minutesOfDay(effStart)
+    const durationMin = Math.max(SNAP_MIN, Math.round((effEnd - effStart) / 60000))
+    const top = (startMin - DAY_START_MIN) * PX_PER_MIN + 1
+    const height = Math.max(20, durationMin * PX_PER_MIN - 3)
+    const label = bl.reason || [bl.room?.name, bl.therapist?.name].filter(Boolean).join(' · ') || 'Blocked'
+    return (
+      <button
+        key={`block-${bl.id}`}
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onBlockClick?.(bl) }}
+        onPointerDown={(e) => e.stopPropagation()}
+        title={label}
+        aria-label={`Blocked: ${label}`}
+        className="absolute left-0 right-0 flex items-center gap-1.5 overflow-hidden rounded-lg text-left text-gray-500"
+        style={{
+          top,
+          height,
+          margin: '0 3px',
+          padding: compact ? '5px 7px' : '7px 10px',
+          background: 'repeating-linear-gradient(45deg, #f9fafb, #f9fafb 6px, #f1f1f2 6px, #f1f1f2 12px)',
+          border: '1px dashed #d1d5db',
+          zIndex: 1,
+        }}
+      >
+        <svg className="w-3 h-3 flex-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+          <path strokeLinecap="round" d="M5 5l14 14M19 5L5 19" />
+        </svg>
+        <span className={`truncate font-medium ${compact ? 'text-[11px]' : 'text-xs'}`}>{label}</span>
+      </button>
+    )
+  }
+
   const gridCols = `repeat(${columns.length}, minmax(${minColWidth}px, 1fr))`
 
   return (
@@ -270,17 +336,35 @@ const TimeGrid = ({
           <div className="flex-1 grid relative" style={{ gridTemplateColumns: gridCols }}>
             {columns.map((c) => {
               const items = laidOut[c.key] || []
+              const blockItems = blocksByCol[c.key] || []
               const ghostHere = drag?.moved && drag.colKey === c.key
+              const rangeHere = drag?.mode === 'range' && drag.moved && drag.colKey === c.key
+              let rangeTop = 0
+              let rangeHeight = 0
+              if (rangeHere) {
+                const lo = Math.min(drag.startMin, drag.startMin + drag.deltaMin)
+                const hi = Math.max(drag.startMin, drag.startMin + drag.deltaMin) + SNAP_MIN
+                rangeTop = (clamp(lo, DAY_START_MIN, DAY_END_MIN) - DAY_START_MIN) * PX_PER_MIN
+                rangeHeight = (clamp(hi, DAY_START_MIN, DAY_END_MIN) - DAY_START_MIN) * PX_PER_MIN - rangeTop
+              }
               return (
                 <div
                   key={c.key}
                   data-col={c.key}
-                  onClick={(e) => handleColumnClick(e, c)}
+                  onPointerDown={(e) => beginRangeSelect(e, c)}
                   className="relative border-l border-gray-100 cursor-cell"
                   style={{ height: GRID_HEIGHT, ...gridBackground, backgroundColor: c.isToday && columns.length > 1 ? '#fafafa' : undefined }}
                 >
+                  {blockItems.map((bl) => renderBlock(bl, c))}
                   {items.map((b) => renderBooking(b, c))}
                   {ghostHere && renderBooking(drag.booking, c, { ghost: true })}
+                  {rangeHere && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute left-0 right-0 bg-gray-900/10 border-2 border-dashed border-gray-400 rounded pointer-events-none"
+                      style={{ top: rangeTop, height: rangeHeight, zIndex: 10 }}
+                    />
+                  )}
                   {showNow && c.isToday && (
                     <div aria-hidden="true" className="absolute left-0 right-0 h-0.5 bg-red-600 pointer-events-none z-10" style={{ top: nowTop }} />
                   )}

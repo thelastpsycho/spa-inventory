@@ -45,7 +45,23 @@ application-layer logic in the old Laravel app now lives either in
   so the constraint has to live in the database.
 - **`check_booking_conflicts(...)`** RPC — non-blocking conflict *preview*
   used by the booking form while a user is still filling it in (separate from
-  the hard enforcement above).
+  the hard enforcement above). Also surfaces overlapping `blocks` rows, not
+  just other bookings.
+- **`blocks`** table (`supabase/migrations/20261214030000_blocks.sql`) — a
+  room and/or therapist unavailability window (cleaning, a therapist's day
+  off, etc.), soft-deleted like everything else. Enforced the same
+  no-app-server way as double-booking: `blocks_before_write()` rejects a
+  block created over an active booking, and `bookings_before_write()` was
+  extended to reject a booking created over a block — both directions are
+  hard DB constraints, not just a UI warning. `src/components/calendar/BlockModal.jsx`
+  is the bulk-create UI (pick rooms/therapists, a date range, all-day or a
+  specific time, one row per resource per day unless "all day" — then one
+  continuous row per resource spanning the whole range); `TimeGrid.jsx`'s
+  grid also supports drag-selecting an empty time range to open it
+  pre-filled. A block only renders inside a grid cell when it has a
+  `room_id` (Day view's columns are rooms, Week view's are days); a
+  therapist-only block with no room shows as a banner above the grid instead
+  since Day view has no column to anchor it to.
 - **`booking_products_deduct/restore/adjust()`** triggers on
   `booking_products` — keep `products.quantity` in sync whenever products are
   attached to / detached from a booking.

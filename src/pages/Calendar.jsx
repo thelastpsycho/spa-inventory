@@ -1,14 +1,15 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { bookingAPI, treatmentAPI, therapistAPI, roomAPI } from '../services/api'
+import { bookingAPI, treatmentAPI, therapistAPI, roomAPI, blockAPI } from '../services/api'
 import Alert from '../components/Alert'
 import ConfirmDialog from '../components/ConfirmDialog'
 import SearchableDropdown from '../components/SearchableDropdown'
 import TimeGrid from '../components/calendar/TimeGrid'
 import MonthGrid from '../components/calendar/MonthGrid'
 import BookingPanel from '../components/calendar/BookingPanel'
+import BlockModal from '../components/calendar/BlockModal'
 import {
   STATUS, STATUS_ORDER, addDays, addMonths, startOfWeek, sameDay, ymd, hhmm, minToHHMM,
-  getRange, formatTitle, normalizeBooking, therapistColorOf,
+  getRange, formatTitle, normalizeBooking, normalizeBlock, therapistColorOf,
 } from '../components/calendar/calendarUtils'
 
 const VIEWS = [
@@ -41,6 +42,7 @@ const Calendar = () => {
   const [date, setDate] = useState(() => new Date())
   const [now, setNow] = useState(() => new Date())
   const [bookings, setBookings] = useState([])
+  const [blocks, setBlocks] = useState([])
   const [treatments, setTreatments] = useState([])
   const [therapists, setTherapists] = useState([])
   const [rooms, setRooms] = useState([])
@@ -51,6 +53,8 @@ const Calendar = () => {
   const [selectedId, setSelectedId] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
   const [showModal, setShowModal] = useState(false)
+  const [blockModalInitial, setBlockModalInitial] = useState(null)
+  const [showBlockModal, setShowBlockModal] = useState(false)
   const [alert, setAlert] = useState(null)
   const [confirmDialog, setConfirmDialog] = useState(null)
 
@@ -105,6 +109,21 @@ const Calendar = () => {
   }, [rangeKey, showAlert])
 
   useEffect(() => { fetchBookings() }, [fetchBookings])
+
+  const fetchBlocks = useCallback(async () => {
+    try {
+      const response = await blockAPI.getAll({
+        start: range.start.toISOString(),
+        end: new Date(range.end.getTime() - 1).toISOString(),
+      })
+      setBlocks(response.data.map(normalizeBlock))
+    } catch (error) {
+      console.error('Error fetching blocks:', error)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rangeKey])
+
+  useEffect(() => { fetchBlocks() }, [fetchBlocks])
 
   // ---------- derived data ----------
   const scoped = useMemo(() => bookings.filter((b) =>
@@ -180,6 +199,25 @@ const Calendar = () => {
     return map
   }, [visible, view])
 
+  // Day columns = rooms, so a room-anchored block renders in that room's
+  // column; week columns = days (any room), so every block lands in its
+  // day's column there. A therapist-only block (no room) has no column to
+  // sit in on the Day view — it shows as a banner above the grid instead.
+  const blocksByCol = useMemo(() => {
+    const map = {}
+    blocks.forEach((bl) => {
+      const key = view === 'day' ? (bl.roomId != null ? String(bl.roomId) : null) : ymd(bl.start)
+      if (key == null) return
+      ;(map[key] = map[key] || []).push(bl)
+    })
+    return map
+  }, [blocks, view])
+
+  const unanchoredBlocks = useMemo(
+    () => (view === 'day' ? blocks.filter((bl) => bl.roomId == null) : []),
+    [blocks, view]
+  )
+
   const upNext = useMemo(() => {
     if (view !== 'day' || !sameDay(date, now)) return []
     return visible
@@ -223,6 +261,43 @@ const Calendar = () => {
   const openEdit = (b) => {
     setSelectedBooking(toModalBooking(b))
     setShowModal(true)
+  }
+
+  // ---------- blocks ----------
+  const openBlockModal = (initial = null) => {
+    setBlockModalInitial(initial)
+    setShowBlockModal(true)
+  }
+
+  const handleRangeSelect = (col, startMin, endMin) => {
+    openBlockModal({
+      date: col.date,
+      roomId: col.roomId ?? null,
+      startTime: minToHHMM(startMin),
+      endTime: minToHHMM(endMin),
+    })
+  }
+
+  const handleBlockClick = (bl) => {
+    const label = bl.reason || [bl.room?.name, bl.therapist?.name].filter(Boolean).join(' · ') || 'this block'
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Remove Block',
+      message: `Remove the block "${label}" (${fmtMove(bl.start)} – ${hhmm(bl.end)})? The time becomes bookable again.`,
+      confirmText: 'Remove Block',
+      cancelText: 'Cancel',
+      onConfirm: async () => {
+        setConfirmDialog(null)
+        try {
+          await blockAPI.delete(bl.id)
+          showAlert('success', 'Block removed')
+          fetchBlocks()
+        } catch (error) {
+          showAlert('error', 'Failed to remove block: ' + (error.response?.data?.message || error.message))
+        }
+      },
+      onCancel: () => setConfirmDialog(null),
+    })
   }
 
   // ---------- updates ----------
@@ -334,6 +409,14 @@ const Calendar = () => {
             </div>
             <button
               type="button"
+              onClick={() => openBlockModal(view !== 'month' ? { date } : null)}
+              className="h-11 px-[18px] rounded-lg border border-gray-200 bg-white text-gray-700 text-sm font-semibold flex items-center gap-2 hover:bg-gray-50"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+              Block time
+            </button>
+            <button
+              type="button"
               onClick={() => openCreate(date, Math.max(9 * 60, Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30) % (24 * 60))}
               className="h-11 px-[18px] rounded-lg bg-gray-900 text-white text-sm font-semibold flex items-center gap-2 hover:bg-gray-800"
             >
@@ -414,6 +497,23 @@ const Calendar = () => {
         )}
       </header>
 
+      {unanchoredBlocks.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {unanchoredBlocks.map((bl) => (
+            <button
+              key={bl.id}
+              type="button"
+              onClick={() => handleBlockClick(bl)}
+              className="h-9 px-3 rounded-full flex items-center gap-2 text-[13px] font-medium bg-gray-50 border border-dashed border-gray-300 text-gray-600 hover:bg-gray-100"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" d="M5 5l14 14M19 5L5 19" /></svg>
+              {bl.therapist?.name || 'Therapist'} blocked {hhmm(bl.start)}–{hhmm(bl.end)}
+              {bl.reason ? ` · ${bl.reason}` : ''}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Body */}
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         <section aria-label="Calendar" className="w-full flex-1 min-w-0 bg-white border border-gray-100 rounded-xl overflow-hidden">
@@ -441,6 +541,7 @@ const Calendar = () => {
             <TimeGrid
               columns={view === 'day' ? dayColumns : weekColumns}
               bookingsByCol={bookingsByCol}
+              blocksByCol={blocksByCol}
               selectedId={selectedId}
               now={now}
               minColWidth={view === 'day' ? 140 : 110}
@@ -449,6 +550,8 @@ const Calendar = () => {
               onSlotClick={handleSlotClick}
               onMove={handleMove}
               onResize={handleResize}
+              onRangeSelect={handleRangeSelect}
+              onBlockClick={handleBlockClick}
             />
           )}
         </section>
@@ -470,7 +573,7 @@ const Calendar = () => {
       <p className="text-xs text-gray-500">
         {view === 'month'
           ? 'Drag a booking onto another day to move it. Click a date to open that day by room.'
-          : 'Drag a booking to move it, drag its bottom edge to change duration, or click an empty slot to start a new booking.'}
+          : 'Drag a booking to move it, drag its bottom edge to change duration, click an empty slot to start a new booking, or drag across empty slots to block that time.'}
       </p>
 
       {showModal && (
@@ -488,6 +591,24 @@ const Calendar = () => {
             fetchBookings()
             setShowModal(false)
             setSelectedBooking(null)
+          }}
+        />
+      )}
+
+      {showBlockModal && (
+        <BlockModal
+          rooms={rooms}
+          therapists={therapists}
+          initial={blockModalInitial}
+          setAlert={setAlert}
+          onClose={() => {
+            setShowBlockModal(false)
+            setBlockModalInitial(null)
+          }}
+          onSaved={() => {
+            fetchBlocks()
+            setShowBlockModal(false)
+            setBlockModalInitial(null)
           }}
         />
       )}
