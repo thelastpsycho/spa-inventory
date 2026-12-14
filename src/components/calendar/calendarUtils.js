@@ -126,6 +126,9 @@ export const formatTitle = (view, date) => {
 export const normalizeBooking = (b) => {
   const start = parseTs(b.start_time)
   const end = b.end_time ? parseTs(b.end_time) : new Date(start.getTime() + (b.duration || 60) * 60000)
+  // A 2-pax booking's second therapist lives in booking_therapists, not a
+  // bookings column — see supabase/migrations/20261214070000_booking_pax.sql.
+  const therapist2 = b.booking_therapists?.[0]?.therapist || null
   return {
     id: b.id,
     raw: b,
@@ -140,16 +143,22 @@ export const normalizeBooking = (b) => {
     roomId: b.room_id,
     roomNumber: b.room_number,
     therapistId: b.therapist_id,
+    pax: b.pax || 1,
+    therapist2,
+    therapistId2: therapist2?.id ?? null,
   }
 }
 
-// Mirrors the DB's booking_price() SQL function — keep in sync.
-export const effectivePrice = (price, discountType, discountAmount) => {
+// Mirrors the DB's booking_price() SQL function — keep in sync. `pax`
+// multiplies the final price (2 pax = 2 people being serviced, each by
+// their own therapist), matching get_statistics()'s revenue math.
+export const effectivePrice = (price, discountType, discountAmount, pax = 1) => {
   const p = Number(price) || 0
   const amt = Number(discountAmount) || 0
-  if (discountType === 'percentage') return Math.max(0, p * (1 - amt / 100))
-  if (discountType === 'nominal') return Math.max(0, p - amt)
-  return p
+  const unit = discountType === 'percentage' ? Math.max(0, p * (1 - amt / 100))
+    : discountType === 'nominal' ? Math.max(0, p - amt)
+    : p
+  return unit * (Number(pax) || 1)
 }
 
 /** Turn an API block row into what the calendar renders. */

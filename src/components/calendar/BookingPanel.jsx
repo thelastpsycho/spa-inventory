@@ -50,7 +50,11 @@ const BookingPanel = ({ booking, now, upNext = [], onSelect, onEdit, onComplete,
             <dl className="m-0 grid grid-cols-[96px_1fr] gap-y-2.5 text-sm">
               <Row label="Type">{booking.raw.type === 'package' ? 'Package' : 'Regular'}</Row>
               <Row label="Treatment">{booking.treatment?.name || '—'}</Row>
-              <Row label="Therapist">{booking.therapist?.name || '—'}</Row>
+              <Row label="Pax">{booking.pax || 1}</Row>
+              <Row label="Therapist">
+                {booking.therapist?.name || '—'}
+                {booking.therapist2 && <>{' & '}{booking.therapist2.name}</>}
+              </Row>
               <Row label="Room">{booking.room?.name || '—'}</Row>
               {booking.roomNumber && <Row label="Guest Room">{booking.roomNumber}</Row>}
               <Row label="Price">
@@ -58,11 +62,12 @@ const BookingPanel = ({ booking, now, upNext = [], onSelect, onEdit, onComplete,
                   const listPrice = Number(booking.treatment.price)
                   const discountType = booking.raw.discount_type
                   const discountAmount = booking.raw.discount_amount
-                  const final = effectivePrice(listPrice, discountType, discountAmount)
-                  if (!discountType || !discountAmount) return listPrice.toLocaleString()
+                  const pax = booking.pax || 1
+                  const final = effectivePrice(listPrice, discountType, discountAmount, pax)
+                  if (!discountType || !discountAmount) return final.toLocaleString()
                   return (
                     <>
-                      <span className="line-through text-gray-400 mr-1.5">{listPrice.toLocaleString()}</span>
+                      <span className="line-through text-gray-400 mr-1.5">{(listPrice * pax).toLocaleString()}</span>
                       {final.toLocaleString()}
                       <span className="text-gray-500">
                         {' '}({discountType === 'percentage' ? `-${discountAmount}%` : `-${Number(discountAmount).toLocaleString()}`})

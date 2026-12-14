@@ -190,7 +190,8 @@ const TimeGrid = ({
     const selected = selectedId === b.id
     const endLabel = minToHHMM(startMin + duration)
     const timeLabel = `${minToHHMM(startMin)}–${endLabel}`
-    const sub = [b.treatment?.name, b.therapist?.name, b.roomNumber ? `Rm ${b.roomNumber}` : null].filter(Boolean).join(' · ')
+    const therapistLabel = [b.therapist?.name, b.therapist2?.name].filter(Boolean).join(' & ')
+    const sub = [b.treatment?.name, therapistLabel, b.roomNumber ? `Rm ${b.roomNumber}` : null].filter(Boolean).join(' · ')
 
     return (
       <button
@@ -221,6 +222,7 @@ const TimeGrid = ({
         <span className={`flex items-center gap-1.5 font-semibold truncate ${compact ? 'text-xs' : 'text-[13px]'}`}>
           <span className="w-2 h-2 rounded-full flex-none" style={{ background: s.dot }} />
           <span className="truncate">{b.guest}</span>
+          {b.pax > 1 && <span className="flex-none opacity-75">×{b.pax}</span>}
         </span>
         {height >= 36 && (
           <span className={`${compact ? 'text-[11px]' : 'text-xs'} opacity-90 truncate`}>

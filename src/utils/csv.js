@@ -5,17 +5,18 @@ import { effectivePrice } from '../components/calendar/calendarUtils'
 export const bookingsToCsvRows = (bookings) => {
   const headers = [
     'Date', 'Time', 'Guest Name', 'Guest Email', 'Guest Phone', 'Room Number',
-    'Treatment', 'Therapist', 'Room', 'Duration (min)', 'Price ($)', 'Discount',
+    'Treatment', 'Pax', 'Therapist', 'Therapist 2', 'Room', 'Duration (min)', 'Price ($)', 'Discount',
     'Final Price ($)', 'Status', 'Notes',
   ]
   const rows = bookings.map((booking) => {
     const bookingDate = new Date(booking.start_time)
     const timeStr = bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     const listPrice = booking.treatment?.price ?? ''
+    const pax = booking.pax || 1
     const discountLabel = !booking.discount_type || !booking.discount_amount
       ? ''
       : booking.discount_type === 'percentage' ? `${booking.discount_amount}%` : booking.discount_amount
-    const finalPrice = listPrice === '' ? '' : effectivePrice(listPrice, booking.discount_type, booking.discount_amount)
+    const finalPrice = listPrice === '' ? '' : effectivePrice(listPrice, booking.discount_type, booking.discount_amount, pax)
     return [
       bookingDate.toLocaleDateString(),
       timeStr,
@@ -24,7 +25,9 @@ export const bookingsToCsvRows = (bookings) => {
       booking.guest_phone || '',
       booking.room_number || '',
       booking.treatment?.name || '',
+      pax,
       booking.therapist?.name || '',
+      booking.booking_therapists?.[0]?.therapist?.name || '',
       booking.room?.name || '',
       booking.treatment?.duration || booking.duration || '',
       listPrice,

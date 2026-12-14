@@ -105,6 +105,27 @@ application-layer logic in the old Laravel app now lives either in
   Calendar page's export button, which exports whatever's currently visible
   there — respecting the status chips, therapist/room filters, and search box
   all at once, not just the date range.
+- **Pax / second therapist**: `bookings.pax` (1 or 2) — a treatment room can
+  hold up to 2 pax serviced simultaneously, which needs two therapists.
+  `bookings.therapist_id` stays the first pax's therapist (unchanged, so
+  every existing single-therapist query keeps working); a second pax's
+  therapist lives in `booking_therapists` (`supabase/migrations/20261214070000_booking_pax.sql`),
+  attached in a follow-up request right after the booking itself is
+  created/updated (see `bookingAPI.create/update` in `api.js`, which pulls
+  `therapist_id_2` off the payload and syncs it there — deleting and
+  re-inserting on every update rather than diffing, since there's at most
+  one row). Both the no-double-booking trigger and its non-blocking preview
+  were extended to treat a booking's `booking_therapists` rows exactly like
+  its primary `therapist_id` — `booking_therapists_before_write()` guards
+  inserts into that table the same way `bookings_before_write()` guards
+  `bookings` itself, and the latter also now loops over primary + any
+  already-attached secondary therapist on every insert/update so moving or
+  resizing a 2-pax booking re-validates both. Price for a multi-pax booking
+  is the per-pax discounted treatment price × `pax` (mirrored in
+  `effectivePrice()`'s now-optional 4th argument); `get_statistics()`'s
+  therapist_performance instead unions primary + secondary as "assignments"
+  so each therapist gets credit for their own (un-multiplied) pax rather than
+  splitting or double-counting the booking's total.
 - **Auth**: Supabase Auth + a `profiles` table (`id` = `auth.users.id`).
   `handle_new_user()` auto-creates a profile row on signup via a trigger on
   `auth.users`. Row Level Security is enabled on every table; all business

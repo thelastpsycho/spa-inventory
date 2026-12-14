@@ -32,10 +32,12 @@ const toModalBooking = (b) => ({
   guestPhone: b.raw.guest_phone,
   treatment: b.treatment,
   therapist: b.therapist,
+  therapist2: b.therapist2,
   room: b.room,
   notes: b.raw.notes,
   status: b.status,
   duration: b.raw.duration,
+  pax: b.pax,
 })
 
 const Calendar = () => {
@@ -256,6 +258,7 @@ const Calendar = () => {
       notes: '',
       status: 'tentative',
       duration: '',
+      pax: 1,
     })
     setShowModal(true)
   }
@@ -394,30 +397,30 @@ const Calendar = () => {
   const segBtn = (active) =>
     `px-4 py-2 text-sm rounded-md transition-colors ${active ? 'bg-white text-gray-900 font-semibold shadow-sm' : 'text-gray-600 font-medium hover:text-gray-900'}`
   const iconBtn = 'w-10 h-10 border border-gray-200 bg-white rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-50'
-  const showPanel = view === 'day' || selected
+  const showPanel = !!selected
 
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
-      <header className="bg-white border border-gray-100 rounded-xl px-6 py-5 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <h1 className="text-[22px] font-semibold text-gray-900 tracking-tight">Booking Calendar</h1>
+      <header className="bg-white border border-gray-100 rounded-xl px-4 py-3 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-base font-semibold text-gray-900 tracking-tight">Booking Calendar</h1>
             <p className="text-sm text-gray-500">{formatTitle(view, date)}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1">
               <button type="button" onClick={() => navigate(-1)} aria-label={`Previous ${view}`} className={iconBtn}>
-                <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               </button>
-              <button type="button" onClick={goToday} className="h-10 px-4 border border-gray-200 bg-white rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+              <button type="button" onClick={goToday} className="h-8 px-3 border border-gray-200 bg-white rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50">
                 Today
               </button>
               <button type="button" onClick={() => navigate(1)} aria-label={`Next ${view}`} className={iconBtn}>
-                <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
               </button>
             </div>
-            <div role="tablist" aria-label="Calendar view" className="flex bg-gray-100 rounded-lg p-1 gap-0.5">
+            <div role="tablist" aria-label="Calendar view" className="flex bg-gray-100 rounded-lg p-0.5 gap-0.5">
               {VIEWS.map((v) => (
                 <button key={v.id} type="button" role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)} className={segBtn(view === v.id)}>
                   {v.label}
@@ -427,34 +430,34 @@ const Calendar = () => {
             <button
               type="button"
               onClick={handleExport}
-              className="h-11 px-[18px] rounded-lg border border-gray-200 bg-white text-gray-700 text-sm font-semibold flex items-center gap-2 hover:bg-gray-50"
+              className="h-8 px-3 rounded-lg border border-gray-200 bg-white text-gray-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-gray-50"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" /></svg>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" /></svg>
               Export CSV
             </button>
             <button
               type="button"
               onClick={() => openBlockModal(view !== 'month' ? { date } : null)}
-              className="h-11 px-[18px] rounded-lg border border-gray-200 bg-white text-gray-700 text-sm font-semibold flex items-center gap-2 hover:bg-gray-50"
+              className="h-8 px-3 rounded-lg border border-gray-200 bg-white text-gray-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-gray-50"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
               Block time
             </button>
             <button
               type="button"
               onClick={() => openCreate(date, Math.max(9 * 60, Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30) % (24 * 60))}
-              className="h-11 px-[18px] rounded-lg bg-gray-900 text-white text-sm font-semibold flex items-center gap-2 hover:bg-gray-800"
+              className="h-8 px-3 rounded-lg bg-gray-900 text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-gray-800"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
               New booking
             </button>
           </div>
         </div>
 
         {/* Status chips = legend + filter */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-100">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] text-gray-500 mr-1">{totalLabel}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-gray-500 mr-1">{totalLabel}</span>
             {STATUS_ORDER.map((k) => {
               const s = STATUS[k]
               const on = !hidden[k]
@@ -464,7 +467,7 @@ const Calendar = () => {
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggleStatus(k)}
-                  className={`h-9 px-3 rounded-full flex items-center gap-2 text-[13px] font-medium ${
+                  className={`h-7 px-2.5 rounded-full flex items-center gap-1.5 text-xs font-medium ${
                     on ? 'bg-white text-gray-900 border border-gray-200' : 'bg-gray-50 text-gray-500 border border-dashed border-gray-300 line-through'
                   }`}
                 >
@@ -475,9 +478,9 @@ const Calendar = () => {
               )
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <svg className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <svg className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
@@ -485,27 +488,27 @@ const Calendar = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name or room number..."
-                className="h-9 w-56 border border-gray-200 rounded-lg pl-8 pr-2.5 text-[13px] text-gray-900 bg-white placeholder-gray-400"
+                className="h-7 w-48 border border-gray-200 rounded-lg pl-7 pr-2 text-xs text-gray-900 bg-white placeholder-gray-400"
               />
             </div>
-            <label className="flex items-center gap-2 text-[13px] text-gray-700">
+            <label className="flex items-center gap-1.5 text-xs text-gray-700">
               Therapist
               <select
                 value={therapistFilter}
                 onChange={(e) => setTherapistFilter(e.target.value)}
-                className="h-9 border border-gray-200 rounded-lg px-2.5 text-[13px] text-gray-900 bg-white"
+                className="h-7 border border-gray-200 rounded-lg px-2 text-xs text-gray-900 bg-white"
               >
                 <option value="">All therapists</option>
                 {therapists.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </label>
             {view !== 'day' && (
-              <label className="flex items-center gap-2 text-[13px] text-gray-700">
+              <label className="flex items-center gap-1.5 text-xs text-gray-700">
                 Room
                 <select
                   value={roomFilter}
                   onChange={(e) => setRoomFilter(e.target.value)}
-                  className="h-9 border border-gray-200 rounded-lg px-2.5 text-[13px] text-gray-900 bg-white"
+                  className="h-7 border border-gray-200 rounded-lg px-2 text-xs text-gray-900 bg-white"
                 >
                   <option value="">All rooms</option>
                   {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -516,16 +519,16 @@ const Calendar = () => {
         </div>
 
         {view !== 'month' && therapists.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100">
-            <span className="text-[13px] text-gray-500 mr-1">Therapist colors</span>
+          <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-gray-100">
+            <span className="text-xs text-gray-500 mr-1">Therapist colors</span>
             {therapists.map((t) => {
               const c = therapistColorOf(t.id)
               return (
                 <span
                   key={t.id}
-                  className="h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium bg-white border border-gray-200 text-gray-700"
+                  className="h-6 px-2 rounded-full flex items-center text-[11px] font-medium"
+                  style={{ background: c.bg, color: c.fg, border: `1px solid ${c.bd}` }}
                 >
-                  <span className="w-2 h-2 rounded-full flex-none" style={{ background: c.fg }} />
                   {t.name}
                 </span>
               )
@@ -682,7 +685,9 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
     room_number: booking?.room_number || '',
     treatment_id: booking?.treatment?.id || '',
     therapist_id: booking?.therapist?.id || '',
+    therapist_id_2: booking?.therapist2?.id || '',
     room_id: booking?.room?.id || '',
+    pax: booking?.pax || 1,
     appointment_date: booking?.start || '',
     appointment_time: booking?.startTime || '',
     duration: booking?.duration || '',
@@ -712,6 +717,11 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
       if (submitData.duration) {
         submitData.duration = parseInt(submitData.duration, 10)
       }
+
+      submitData.pax = parseInt(formData.pax, 10) || 1
+      // Only a 1-pax booking's extra slot is cleared — 2 pax always needs a
+      // second therapist, enforced by the Save button being disabled otherwise.
+      if (submitData.pax < 2) submitData.therapist_id_2 = ''
 
       // 'none' isn't a valid discount_type in the DB — it just means no discount
       submitData.discount_type = formData.discount_type === 'none' ? null : formData.discount_type
@@ -765,6 +775,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
 
       const response = await bookingAPI.checkConflicts({
         therapist_id: formData.therapist_id,
+        therapist_id_2: Number(formData.pax) === 2 ? formData.therapist_id_2 : null,
         room_id: formData.room_id,
         start_time,
         end_time,
@@ -780,14 +791,22 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
     if (formData.therapist_id && formData.room_id && formData.appointment_date && formData.appointment_time && (formData.duration || formData.treatment_id)) {
       checkConflicts()
     }
-  }, [formData.therapist_id, formData.room_id, formData.appointment_date, formData.appointment_time, formData.duration, formData.treatment_id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.therapist_id, formData.therapist_id_2, formData.pax, formData.room_id, formData.appointment_date, formData.appointment_time, formData.duration, formData.treatment_id])
 
   const selectedTreatment = treatments.find((t) => t.id === parseInt(formData.treatment_id))
+  const selectedRoom = rooms.find((r) => r.id === parseInt(formData.room_id))
   const effectiveDuration = parseInt(formData.duration) || selectedTreatment?.duration || 0
   const endsAt = formData.appointment_date && formData.appointment_time && effectiveDuration
     ? new Date(new Date(`${formData.appointment_date}T${formData.appointment_time}`).getTime() + effectiveDuration * 60000)
       .toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
     : null
+
+  const pax = Number(formData.pax) || 1
+  const needsSecondTherapist = pax === 2 && !formData.therapist_id_2
+  const sameTherapistTwice = pax === 2 && formData.therapist_id_2
+    && String(formData.therapist_id_2) === String(formData.therapist_id)
+  const overCapacity = selectedRoom && pax > selectedRoom.capacity
 
   // Mirrors the DB's bookings_before_write() opening-hours check, so the
   // form can warn before the hard DB rejection rather than only after.
@@ -933,7 +952,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
             {/* Booking Details */}
             <div>
               <h3 className={sectionHeadCls}>Booking Details</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
                 <div>
                   <label className={labelCls}>Type <span className="text-red-500">*</span></label>
                   <select
@@ -959,6 +978,18 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label className={labelCls}>Pax <span className="text-red-500">*</span></label>
+                  <select
+                    value={formData.pax}
+                    onChange={(e) => setFormData({ ...formData, pax: e.target.value, therapist_id_2: e.target.value === '1' ? '' : formData.therapist_id_2 })}
+                    className={inputCls}
+                    required
+                  >
+                    <option value={1}>1 (single therapist)</option>
+                    <option value={2}>2 (needs 2 therapists)</option>
+                  </select>
+                </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
@@ -981,7 +1012,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Therapist <span className="text-red-500">*</span></label>
+                  <label className={labelCls}>Therapist (pax 1) <span className="text-red-500">*</span></label>
                   <SearchableDropdown
                     options={therapists}
                     value={formData.therapist_id}
@@ -1004,6 +1035,32 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                   />
                 </div>
               </div>
+              {pax === 2 && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+                  <div>
+                    <label className={labelCls}>Therapist (pax 2) <span className="text-red-500">*</span></label>
+                    <SearchableDropdown
+                      options={therapists}
+                      value={formData.therapist_id_2}
+                      onChange={(value) => setFormData({ ...formData, therapist_id_2: value })}
+                      placeholder="Search therapists..."
+                      displayField="name"
+                      required={true}
+                    />
+                  </div>
+                </div>
+              )}
+              {needsSecondTherapist && (
+                <p className="mt-2 text-xs text-red-600">2 pax needs a second therapist.</p>
+              )}
+              {sameTherapistTwice && (
+                <p className="mt-2 text-xs text-red-600">Pax 1 and pax 2 need different therapists.</p>
+              )}
+              {overCapacity && (
+                <p className="mt-2 text-xs text-amber-600">
+                  {selectedRoom.name} holds {selectedRoom.capacity} {selectedRoom.capacity === 1 ? 'pax' : 'pax'} — this booking has {pax}.
+                </p>
+              )}
             </div>
 
             {/* Time */}
@@ -1097,18 +1154,17 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                 <div className="mt-3 p-3.5 bg-gray-50 border border-gray-100 rounded-lg text-sm text-gray-700">
                   <span className="font-medium text-gray-900">Treatment price:</span>{' '}
                   {Number(selectedTreatment.price).toLocaleString()}
+                  {pax > 1 && <span> × {pax} pax</span>}
                   {formData.discount_type !== 'none' && formData.discount_amount && (
-                    <>
-                      <span className="ml-2">
-                        · <span className="font-medium text-gray-900">Discount:</span>{' '}
-                        {formData.discount_type === 'percentage' ? `${formData.discount_amount}%` : Number(formData.discount_amount).toLocaleString()}
-                      </span>
-                      <span className="block mt-1">
-                        <span className="font-medium text-gray-900">Final price:</span>{' '}
-                        {effectivePrice(selectedTreatment.price, formData.discount_type, formData.discount_amount).toLocaleString()}
-                      </span>
-                    </>
+                    <span className="ml-2">
+                      · <span className="font-medium text-gray-900">Discount:</span>{' '}
+                      {formData.discount_type === 'percentage' ? `${formData.discount_amount}%` : Number(formData.discount_amount).toLocaleString()}
+                    </span>
                   )}
+                  <span className="block mt-1">
+                    <span className="font-medium text-gray-900">Final price:</span>{' '}
+                    {effectivePrice(selectedTreatment.price, formData.discount_type, formData.discount_amount, pax).toLocaleString()}
+                  </span>
                 </div>
               </div>
             )}
@@ -1136,7 +1192,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
               </button>
               <button
                 type="submit"
-                disabled={saving || conflicts.length > 0 || !!hoursIssue}
+                disabled={saving || conflicts.length > 0 || !!hoursIssue || needsSecondTherapist || sameTherapistTwice}
                 className="h-11 px-5 bg-gray-900 text-white rounded-lg text-sm font-semibold hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {saving ? 'Saving...' : 'Save Booking'}

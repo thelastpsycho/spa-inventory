@@ -24,7 +24,8 @@ const sanitize = (data) => {
   return clean
 }
 
-const BOOKING_SELECT = '*, treatment:treatments(*), therapist:therapists(*), room:rooms(*)'
+const BOOKING_SELECT =
+  '*, treatment:treatments(*), therapist:therapists(*), room:rooms(*), booking_therapists(id, therapist_id, therapist:therapists(*))'
 
 export const authAPI = {
   me: async () => {
@@ -100,22 +101,52 @@ export const bookingAPI = {
     const result = await supabase.from('bookings').select(BOOKING_SELECT).eq('id', id).single()
     return unwrap(result)
   },
-  create: async (data) => {
+  // A 2-pax booking needs a second therapist, which lives in its own table
+  // (booking_therapists) rather than a bookings column — see
+  // supabase/migrations/20261214070000_booking_pax.sql. therapist_id_2 is
+  // pulled off the payload here and synced in a follow-up request once the
+  // booking row (and, on create, its id) exists.
+  create: async ({ therapist_id_2, ...data }) => {
     const result = await supabase
       .from('bookings')
       .insert(sanitize(data))
       .select(BOOKING_SELECT)
       .single()
-    return unwrap(result)
+    if (result.error) return unwrap(result)
+    if (!therapist_id_2) return unwrap(result)
+
+    const attach = await supabase
+      .from('booking_therapists')
+      .insert({ booking_id: result.data.id, therapist_id: therapist_id_2 })
+    if (attach.error) {
+      // The second therapist's slot conflicts — don't leave a phantom
+      // booking behind holding the room/primary-therapist slot for a save
+      // that, from the user's point of view, never succeeded.
+      await supabase.from('bookings').delete().eq('id', result.data.id)
+      return unwrap({ data: null, error: attach.error })
+    }
+    const refetched = await supabase.from('bookings').select(BOOKING_SELECT).eq('id', result.data.id).single()
+    return unwrap(refetched)
   },
-  update: async (id, data) => {
+  update: async (id, { therapist_id_2, ...data }) => {
     const result = await supabase
       .from('bookings')
       .update(sanitize(data))
       .eq('id', id)
       .select(BOOKING_SELECT)
       .single()
-    return unwrap(result)
+    if (result.error) return unwrap(result)
+
+    const clear = await supabase.from('booking_therapists').delete().eq('booking_id', id)
+    if (clear.error) return unwrap({ data: null, error: clear.error })
+    if (therapist_id_2) {
+      const attach = await supabase
+        .from('booking_therapists')
+        .insert({ booking_id: id, therapist_id: therapist_id_2 })
+      if (attach.error) return unwrap({ data: null, error: attach.error })
+    }
+    const refetched = await supabase.from('bookings').select(BOOKING_SELECT).eq('id', id).single()
+    return unwrap(refetched)
   },
   delete: async (id) => {
     const result = await supabase.rpc('delete_booking', { p_booking_id: id })
@@ -128,6 +159,7 @@ export const bookingAPI = {
       p_start_time: params.start_time || null,
       p_end_time: params.end_time || null,
       p_exclude_booking_id: params.exclude_booking_id || null,
+      p_therapist_id_2: params.therapist_id_2 || null,
     })
     const conflicts = result.data || []
     return unwrap({
