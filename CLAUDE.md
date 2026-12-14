@@ -83,6 +83,16 @@ application-layer logic in the old Laravel app now lives either in
   the Statistics page (revenue, occupancy, per-therapist/room/treatment
   breakdowns). This replaces what used to be a large PHP controller; changes
   to the report shape should be made here, not by pulling raw rows into JS.
+- **Booking discounts**: `bookings.discount_type` (`'percentage'` | `'nominal'`
+  | null) and `discount_amount` store what was entered at booking time (not a
+  pre-computed final price), so editing a discount later is just a column
+  update. `public.booking_price(treatment_price, discount_type,
+  discount_amount)` is the one place the discounted price is derived —
+  `get_statistics()` runs every revenue sum through it instead of raw
+  `treatments.price`. The frontend mirrors this in
+  `calendarUtils.js`'s `effectivePrice()` (keep both in sync if the discount
+  math ever changes) — used by `BookingModal`'s live price preview,
+  `BookingPanel`'s price row, and the Statistics CSV export.
 - **Auth**: Supabase Auth + a `profiles` table (`id` = `auth.users.id`).
   `handle_new_user()` auto-creates a profile row on signup via a trigger on
   `auth.users`. Row Level Security is enabled on every table; all business

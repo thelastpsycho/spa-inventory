@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { statisticsAPI, bookingAPI } from '../services/api'
+import { effectivePrice } from '../components/calendar/calendarUtils'
 import AlertDialog from '../components/AlertDialog'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 
@@ -274,11 +275,16 @@ const Statistics = () => {
         return
       }
 
-      const csvHeaders = ['Date', 'Time', 'Guest Name', 'Guest Email', 'Guest Phone', 'Treatment', 'Therapist', 'Room', 'Duration (min)', 'Price ($)', 'Status', 'Notes']
+      const csvHeaders = ['Date', 'Time', 'Guest Name', 'Guest Email', 'Guest Phone', 'Treatment', 'Therapist', 'Room', 'Duration (min)', 'Price ($)', 'Discount', 'Final Price ($)', 'Status', 'Notes']
 
       const csvRows = bookings.map(booking => {
         const bookingDate = new Date(booking.start_time)
         const timeStr = bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        const listPrice = booking.treatment?.price ?? ''
+        const discountLabel = !booking.discount_type || !booking.discount_amount
+          ? ''
+          : booking.discount_type === 'percentage' ? `${booking.discount_amount}%` : booking.discount_amount
+        const finalPrice = listPrice === '' ? '' : effectivePrice(listPrice, booking.discount_type, booking.discount_amount)
         return [
           bookingDate.toLocaleDateString(),
           timeStr,
@@ -289,7 +295,9 @@ const Statistics = () => {
           booking.therapist?.name || '',
           booking.room?.name || '',
           booking.treatment?.duration || booking.duration || '',
-          booking.treatment?.price || '',
+          listPrice,
+          discountLabel,
+          finalPrice,
           booking.status || '',
           booking.notes || ''
         ]

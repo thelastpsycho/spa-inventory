@@ -1,4 +1,4 @@
-import { statusOf, hhmm } from './calendarUtils'
+import { statusOf, hhmm, effectivePrice } from './calendarUtils'
 
 const Row = ({ label, children }) => (
   <>
@@ -52,6 +52,24 @@ const BookingPanel = ({ booking, now, upNext = [], onSelect, onEdit, onComplete,
               <Row label="Treatment">{booking.treatment?.name || '—'}</Row>
               <Row label="Therapist">{booking.therapist?.name || '—'}</Row>
               <Row label="Room">{booking.room?.name || '—'}</Row>
+              <Row label="Price">
+                {booking.treatment?.price == null ? '—' : (() => {
+                  const listPrice = Number(booking.treatment.price)
+                  const discountType = booking.raw.discount_type
+                  const discountAmount = booking.raw.discount_amount
+                  const final = effectivePrice(listPrice, discountType, discountAmount)
+                  if (!discountType || !discountAmount) return listPrice.toLocaleString()
+                  return (
+                    <>
+                      <span className="line-through text-gray-400 mr-1.5">{listPrice.toLocaleString()}</span>
+                      {final.toLocaleString()}
+                      <span className="text-gray-500">
+                        {' '}({discountType === 'percentage' ? `-${discountAmount}%` : `-${Number(discountAmount).toLocaleString()}`})
+                      </span>
+                    </>
+                  )
+                })()}
+              </Row>
               <Row label="Email">{booking.raw.guest_email || '—'}</Row>
               <Row label="Phone">{booking.raw.guest_phone || '—'}</Row>
               <Row label="Nationality">{booking.raw.nationality || '—'}</Row>

@@ -142,6 +142,15 @@ export const normalizeBooking = (b) => {
   }
 }
 
+// Mirrors the DB's booking_price() SQL function — keep in sync.
+export const effectivePrice = (price, discountType, discountAmount) => {
+  const p = Number(price) || 0
+  const amt = Number(discountAmount) || 0
+  if (discountType === 'percentage') return Math.max(0, p * (1 - amt / 100))
+  if (discountType === 'nominal') return Math.max(0, p - amt)
+  return p
+}
+
 /** Turn an API block row into what the calendar renders. */
 export const normalizeBlock = (bl) => {
   const start = parseTs(bl.start_time)

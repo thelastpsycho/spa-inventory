@@ -9,7 +9,7 @@ import BookingPanel from '../components/calendar/BookingPanel'
 import BlockModal from '../components/calendar/BlockModal'
 import {
   STATUS, STATUS_ORDER, addDays, addMonths, startOfWeek, sameDay, ymd, hhmm, minToHHMM,
-  getRange, formatTitle, normalizeBooking, normalizeBlock, therapistColorOf,
+  getRange, formatTitle, normalizeBooking, normalizeBlock, therapistColorOf, effectivePrice,
 } from '../components/calendar/calendarUtils'
 
 const VIEWS = [
@@ -654,6 +654,8 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
     notes: booking?.notes || '',
     status: booking?.status || 'tentative',
     type: booking?.type || 'regular',
+    discount_type: booking?.discount_type || 'none',
+    discount_amount: booking?.discount_amount || '',
   })
   const [conflicts, setConflicts] = useState([])
   const [saving, setSaving] = useState(false)
@@ -675,6 +677,10 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
       if (submitData.duration) {
         submitData.duration = parseInt(submitData.duration, 10)
       }
+
+      // 'none' isn't a valid discount_type in the DB — it just means no discount
+      submitData.discount_type = formData.discount_type === 'none' ? null : formData.discount_type
+      submitData.discount_amount = submitData.discount_type ? (parseFloat(formData.discount_amount) || 0) : 0
 
       // Remove appointment_date and appointment_time from submit data
       delete submitData.appointment_date
@@ -1007,6 +1013,60 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                 </div>
               )}
             </div>
+
+            {/* Pricing */}
+            {selectedTreatment && (
+              <div>
+                <h3 className={sectionHeadCls}>Pricing</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className={labelCls}>Discount</label>
+                    <select
+                      value={formData.discount_type}
+                      onChange={(e) => setFormData({ ...formData, discount_type: e.target.value })}
+                      className={inputCls}
+                    >
+                      <option value="none">No discount</option>
+                      <option value="percentage">Percentage (%)</option>
+                      <option value="nominal">Nominal amount</option>
+                    </select>
+                  </div>
+                  {formData.discount_type !== 'none' && (
+                    <div>
+                      <label className={labelCls}>
+                        {formData.discount_type === 'percentage' ? 'Discount %' : 'Discount amount'}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max={formData.discount_type === 'percentage' ? 100 : undefined}
+                        step={formData.discount_type === 'percentage' ? 1 : 1000}
+                        className={inputCls}
+                        placeholder={formData.discount_type === 'percentage' ? 'e.g. 10' : 'e.g. 50000'}
+                        value={formData.discount_amount}
+                        onChange={(e) => setFormData({ ...formData, discount_amount: e.target.value })}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="mt-3 p-3.5 bg-gray-50 border border-gray-100 rounded-lg text-sm text-gray-700">
+                  <span className="font-medium text-gray-900">Treatment price:</span>{' '}
+                  {Number(selectedTreatment.price).toLocaleString()}
+                  {formData.discount_type !== 'none' && formData.discount_amount && (
+                    <>
+                      <span className="ml-2">
+                        · <span className="font-medium text-gray-900">Discount:</span>{' '}
+                        {formData.discount_type === 'percentage' ? `${formData.discount_amount}%` : Number(formData.discount_amount).toLocaleString()}
+                      </span>
+                      <span className="block mt-1">
+                        <span className="font-medium text-gray-900">Final price:</span>{' '}
+                        {effectivePrice(selectedTreatment.price, formData.discount_type, formData.discount_amount).toLocaleString()}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Notes */}
             <div>
