@@ -237,3 +237,19 @@ export const statisticsAPI = {
     return unwrap(result)
   },
 }
+
+export const businessHoursAPI = {
+  getAll: async () => {
+    const result = await supabase.from('business_hours').select('*').order('day_of_week')
+    return unwrap(result)
+  },
+  update: async (dayOfWeek, data) => {
+    const result = await supabase
+      .from('business_hours')
+      .update(sanitize(data))
+      .eq('day_of_week', dayOfWeek)
+      .select()
+      .single()
+    return unwrap(result)
+  },
+}

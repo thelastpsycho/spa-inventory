@@ -62,6 +62,16 @@ application-layer logic in the old Laravel app now lives either in
   `room_id` (Day view's columns are rooms, Week view's are days); a
   therapist-only block with no room shows as a banner above the grid instead
   since Day view has no column to anchor it to.
+- **`business_hours`** table (`supabase/migrations/20261214040000_business_hours.sql`)
+  — one row per day of week (`day_of_week` 0=Sunday..6=Saturday, matching JS
+  `Date.getDay()`), `is_closed`/`open_time`/`close_time`. `bookings_before_write()`
+  was extended to reject a booking outside that day's hours, converting
+  `start_time`/`end_time` to local time with `at time zone 'Asia/Makassar'`
+  (hardcoded — this app already assumes hotel time = browser-local time
+  elsewhere, see `calendarUtils.js`). `BookingModal` in `Calendar.jsx` mirrors
+  this check client-side to warn before hitting the DB's hard rejection.
+  Editing hours needs `settings: manage`, enforced via RLS using the same
+  `profile_permission_level()` helper the `profiles` guard uses.
 - **`booking_products_deduct/restore/adjust()`** triggers on
   `booking_products` — keep `products.quantity` in sync whenever products are
   attached to / detached from a booking.
@@ -82,7 +92,8 @@ application-layer logic in the old Laravel app now lives either in
 - **Permissions**: `profiles.permissions` is a jsonb matrix,
   `{ "<resource>": { "level": "none" | "view" | "manage" } }`, for resources
   `calendar`, `therapists`, `rooms`, `treatments`, `products`, `statistics`,
-  `users` (Dashboard has no gate — every authenticated user lands there).
+  `users`, `settings` (Dashboard has no gate — every authenticated user lands
+  there).
   `src/utils/permissions.js` defines the resource list and
   `hasPermission(user, resource, level)`; `AuthContext` exposes it as
   `can(resource, level)`. `App.jsx` gates routes with it and `Layout.jsx`
@@ -134,8 +145,14 @@ deactivated — Supabase Auth alone doesn't know about that flag.
 
 ## Frontend structure
 
-- `src/pages/` — one file per route (Calendar, Dashboard, Therapists, Rooms,
-  Treatments, Products, Statistics, Login, Register), wired up in `App.jsx`.
+- `src/pages/` — one file per route (Calendar, Dashboard, Products,
+  Statistics, Users, Profile, Login, Register), wired up in `App.jsx`.
+  `Settings.jsx` is one route (`/settings`) with client-side tabs, not
+  separate routes — Opening Hours (new), plus Therapists/Rooms/Treatments
+  rendered as tabs by importing those still-standalone page components
+  directly; each tab is only shown if `can(resource, 'view')` for its own
+  resource, so the granular per-resource permissions still apply even
+  though there's one shared nav entry and route now.
   `Calendar.jsx` contains the calendar page (state, data fetching, move/resize
   confirmations) and the booking create/edit modal. The calendar itself is
   hand-built — no calendar library — in `src/components/calendar/`:

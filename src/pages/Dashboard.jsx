@@ -171,7 +171,7 @@ const Dashboard = () => {
                 <span className="text-sm font-medium text-gray-900 group-hover:text-brand-900">New Booking</span>
               </Link>
               <Link
-                to="/therapists"
+                to="/settings"
                 className="flex items-center p-3 rounded-xl hover:bg-gray-50 transition-all group"
               >
                 <div className="w-10 h-10 rounded-xl bg-brand-900 flex items-center justify-center mr-3">

@@ -4,12 +4,10 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import Calendar from './pages/Calendar'
-import Therapists from './pages/Therapists'
-import Rooms from './pages/Rooms'
-import Treatments from './pages/Treatments'
 import Products from './pages/Products'
 import Statistics from './pages/Statistics'
 import Users from './pages/Users'
+import Settings from './pages/Settings'
 import Profile from './pages/Profile'
 import Layout from './components/Layout'
 
@@ -18,6 +16,14 @@ import Layout from './components/Layout'
 const RequirePermission = ({ resource, children }) => {
   const { can } = useAuth()
   return can(resource, 'view') ? children : <Navigate to="/" replace />
+}
+
+// Settings bundles several resources (opening hours, therapists, rooms,
+// treatments) behind one route — any one of them being viewable is enough
+// to reach the page; Settings.jsx itself only renders the tabs you can see.
+const RequireAnyPermission = ({ resources, children }) => {
+  const { can } = useAuth()
+  return resources.some((r) => can(r, 'view')) ? children : <Navigate to="/" replace />
 }
 
 function App() {
@@ -47,12 +53,17 @@ function App() {
       >
         <Route index element={<Dashboard />} />
         <Route path="calendar" element={<RequirePermission resource="calendar"><Calendar /></RequirePermission>} />
-        <Route path="therapists" element={<RequirePermission resource="therapists"><Therapists /></RequirePermission>} />
-        <Route path="rooms" element={<RequirePermission resource="rooms"><Rooms /></RequirePermission>} />
-        <Route path="treatments" element={<RequirePermission resource="treatments"><Treatments /></RequirePermission>} />
         <Route path="products" element={<RequirePermission resource="products"><Products /></RequirePermission>} />
         <Route path="statistics" element={<RequirePermission resource="statistics"><Statistics /></RequirePermission>} />
         <Route path="users" element={<RequirePermission resource="users"><Users /></RequirePermission>} />
+        <Route
+          path="settings"
+          element={
+            <RequireAnyPermission resources={['settings', 'therapists', 'rooms', 'treatments']}>
+              <Settings />
+            </RequireAnyPermission>
+          }
+        />
         <Route path="profile" element={<Profile />} />
       </Route>
     </Routes>

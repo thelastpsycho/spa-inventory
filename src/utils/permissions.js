@@ -8,6 +8,7 @@ export const RESOURCES = [
   { key: 'products', label: 'Inventory' },
   { key: 'statistics', label: 'Statistics' },
   { key: 'users', label: 'User Management' },
+  { key: 'settings', label: 'Settings' },
 ]
 
 const LEVEL_RANK = { none: 0, view: 1, manage: 2 }

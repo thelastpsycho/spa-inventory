@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { bookingAPI, treatmentAPI, therapistAPI, roomAPI, blockAPI } from '../services/api'
+import { bookingAPI, treatmentAPI, therapistAPI, roomAPI, blockAPI, businessHoursAPI } from '../services/api'
 import Alert from '../components/Alert'
 import ConfirmDialog from '../components/ConfirmDialog'
 import SearchableDropdown from '../components/SearchableDropdown'
@@ -46,6 +46,7 @@ const Calendar = () => {
   const [treatments, setTreatments] = useState([])
   const [therapists, setTherapists] = useState([])
   const [rooms, setRooms] = useState([])
+  const [businessHours, setBusinessHours] = useState([])
   const [loading, setLoading] = useState(true)
   const [hidden, setHidden] = useState({ cancelled: true })
   const [therapistFilter, setTherapistFilter] = useState('')
@@ -75,14 +76,16 @@ const Calendar = () => {
   useEffect(() => {
     const fetchResources = async () => {
       try {
-        const [treatmentsRes, therapistsRes, roomsRes] = await Promise.all([
+        const [treatmentsRes, therapistsRes, roomsRes, hoursRes] = await Promise.all([
           treatmentAPI.getAll(),
           therapistAPI.getAll(),
           roomAPI.getAll(),
+          businessHoursAPI.getAll(),
         ])
         setTreatments(treatmentsRes.data)
         setTherapists(therapistsRes.data)
         setRooms(roomsRes.data)
+        setBusinessHours(hoursRes.data)
       } catch (error) {
         console.error('Error fetching resources:', error)
       }
@@ -582,6 +585,7 @@ const Calendar = () => {
           treatments={treatments}
           therapists={therapists}
           rooms={rooms}
+          businessHours={businessHours}
           setAlert={setAlert}
           onClose={() => {
             setShowModal(false)
@@ -634,7 +638,7 @@ const inputCls = 'w-full h-11 px-3.5 border border-gray-200 rounded-lg text-sm t
 const labelCls = 'block text-xs font-medium text-gray-700 mb-1.5'
 const sectionHeadCls = 'text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3'
 
-const BookingModal = ({ booking, treatments, therapists, rooms, setAlert, onClose, onSave }) => {
+const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = [], setAlert, onClose, onSave }) => {
   const [formData, setFormData] = useState({
     guest_name: booking?.guestName || '',
     guest_email: booking?.guestEmail || '',
@@ -744,6 +748,25 @@ const BookingModal = ({ booking, treatments, therapists, rooms, setAlert, onClos
       .toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
     : null
 
+  // Mirrors the DB's bookings_before_write() opening-hours check, so the
+  // form can warn before the hard DB rejection rather than only after.
+  const hoursIssue = (() => {
+    if (!formData.appointment_date || !formData.appointment_time || !effectiveDuration) return null
+    const start = new Date(`${formData.appointment_date}T${formData.appointment_time}`)
+    const end = new Date(start.getTime() + effectiveDuration * 60000)
+    const day = businessHours.find((h) => h.day_of_week === start.getDay())
+    if (!day) return null
+    const weekday = start.toLocaleDateString('en-GB', { weekday: 'long' })
+    if (day.is_closed) return `Closed on ${weekday}s`
+    const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
+    const startMin = start.getHours() * 60 + start.getMinutes()
+    const endMin = end.getHours() * 60 + end.getMinutes()
+    if (start.toDateString() !== end.toDateString() || startMin < toMin(day.open_time) || endMin > toMin(day.close_time)) {
+      return `Outside opening hours (${day.open_time.slice(0, 5)}–${day.close_time.slice(0, 5)} on ${weekday}s)`
+    }
+    return null
+  })()
+
   return (
     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white border border-gray-100 rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
@@ -782,6 +805,17 @@ const BookingModal = ({ booking, treatments, therapists, rooms, setAlert, onClos
                     ))}
                   </ul>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {hoursIssue && (
+            <div className="mb-5 bg-amber-50 border border-amber-100 p-3.5 rounded-lg">
+              <div className="flex items-start">
+                <svg className="w-4 h-4 text-amber-600 mr-2 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p className="font-medium text-amber-900 text-xs">{hoursIssue}</p>
               </div>
             </div>
           )}
@@ -997,7 +1031,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, setAlert, onClos
               </button>
               <button
                 type="submit"
-                disabled={saving || conflicts.length > 0}
+                disabled={saving || conflicts.length > 0 || !!hoursIssue}
                 className="h-11 px-5 bg-gray-900 text-white rounded-lg text-sm font-semibold hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {saving ? 'Saving...' : 'Save Booking'}
