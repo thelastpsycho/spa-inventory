@@ -1,6 +1,7 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useState } from 'react'
+import sakantiLogo from '../assets/sakanti-logo.svg'
 
 // Tooltip shown next to a nav item on hover — only rendered on desktop,
 // where the sidebar stays permanently collapsed to an icon rail.
@@ -87,12 +88,9 @@ const Layout = () => {
         `}
       >
         {/* Logo Section */}
-        <div className="h-20 flex items-center px-6 lg:justify-center lg:px-0">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gray-900 flex items-center justify-center flex-shrink-0">
-              <span className="text-white text-base font-semibold">S</span>
-            </div>
-            <span className="font-semibold text-gray-900 text-base lg:hidden">Spa Admin</span>
+        <div className="h-20 flex items-center px-6 lg:justify-center lg:px-2">
+          <Link to="/">
+            <img src={sakantiLogo} alt="Sakanti Spa" className="w-28 lg:w-12 h-auto" />
           </Link>
         </div>
 
@@ -175,12 +173,7 @@ const Layout = () => {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gray-900 flex items-center justify-center">
-              <span className="text-white text-sm font-semibold">S</span>
-            </div>
-            <span className="font-semibold text-gray-900">Spa Admin</span>
-          </div>
+          <img src={sakantiLogo} alt="Sakanti Spa" className="w-28 h-auto" />
           <Link
             to="/profile"
             className="w-10 h-10 rounded-xl bg-gray-900 flex items-center justify-center text-white text-sm font-semibold"
