@@ -8,7 +8,7 @@ import MonthGrid from '../components/calendar/MonthGrid'
 import BookingPanel from '../components/calendar/BookingPanel'
 import {
   STATUS, STATUS_ORDER, addDays, addMonths, startOfWeek, sameDay, ymd, hhmm, minToHHMM,
-  getRange, formatTitle, normalizeBooking,
+  getRange, formatTitle, normalizeBooking, therapistColorOf,
 } from '../components/calendar/calendarUtils'
 
 const VIEWS = [
@@ -394,6 +394,24 @@ const Calendar = () => {
             )}
           </div>
         </div>
+
+        {view !== 'month' && therapists.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100">
+            <span className="text-[13px] text-gray-500 mr-1">Therapist colors</span>
+            {therapists.map((t) => {
+              const c = therapistColorOf(t.id)
+              return (
+                <span
+                  key={t.id}
+                  className="h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium bg-white border border-gray-200 text-gray-700"
+                >
+                  <span className="w-2 h-2 rounded-full flex-none" style={{ background: c.fg }} />
+                  {t.name}
+                </span>
+              )
+            })}
+          </div>
+        )}
       </header>
 
       {/* Body */}

@@ -21,6 +21,34 @@ export const STATUS = {
 export const STATUS_ORDER = ['confirmed', 'tentative', 'waiting_list', 'completed', 'cancelled']
 export const statusOf = (s) => STATUS[s] || STATUS.tentative
 
+// Stable per-therapist colors for the Day/Week calendar grid. Booking status
+// still shows as the small dot (see statusOf) rather than the block color,
+// so cancelled/tentative/etc. stay visible alongside who it's assigned to.
+const THERAPIST_PALETTE = [
+  { bg: '#e0e7ff', fg: '#3730a3', bd: '#c7d2fe' }, // indigo
+  { bg: '#fce7f3', fg: '#9d174d', bd: '#fbcfe8' }, // pink
+  { bg: '#cffafe', fg: '#155e75', bd: '#a5f3fc' }, // cyan
+  { bg: '#fef9c3', fg: '#854d0e', bd: '#fef08a' }, // yellow
+  { bg: '#e9d5ff', fg: '#6b21a8', bd: '#d8b4fe' }, // purple
+  { bg: '#ffedd5', fg: '#9a3412', bd: '#fed7aa' }, // orange
+  { bg: '#ccfbf1', fg: '#115e59', bd: '#99f6e4' }, // teal
+  { bg: '#fae8ff', fg: '#86198f', bd: '#f5d0fe' }, // fuchsia
+  { bg: '#e0f2fe', fg: '#075985', bd: '#bae6fd' }, // sky
+  { bg: '#ecfccb', fg: '#3f6212', bd: '#d9f99d' }, // lime
+]
+const UNASSIGNED_COLOR = { bg: '#f3f4f6', fg: '#374151', bd: '#e5e7eb' }
+
+const hashString = (str) => {
+  let h = 0
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0
+  return Math.abs(h)
+}
+
+export const therapistColorOf = (therapistId) =>
+  therapistId == null
+    ? UNASSIGNED_COLOR
+    : THERAPIST_PALETTE[hashString(String(therapistId)) % THERAPIST_PALETTE.length]
+
 export const parseTs = (s) => new Date(String(s).replace('.000000Z', 'Z'))
 
 export const startOfDay = (d) => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DAY_START_HOUR, DAY_END_HOUR, DAY_START_MIN, DAY_END_MIN, SLOT_MIN, PX_PER_MIN, SNAP_MIN, GRID_HEIGHT,
-  statusOf, minutesOfDay, minToHHMM, layoutLanes,
+  statusOf, therapistColorOf, minutesOfDay, minToHHMM, layoutLanes,
 } from './calendarUtils'
 
 const gridBackground = {
@@ -147,6 +147,7 @@ const TimeGrid = ({
 
   const renderBooking = (b, col, { ghost = false } = {}) => {
     const s = statusOf(b.status)
+    const c = therapistColorOf(b.therapistId)
     const isDragged = drag?.moved && drag.booking.id === b.id
     let startMin = minutesOfDay(b.start)
     let duration = b.duration
@@ -180,9 +181,9 @@ const TimeGrid = ({
           left: `calc(${w * lane}% + 3px)`,
           width: `calc(${w}% - 6px)`,
           padding: compact ? '5px 7px' : '7px 10px',
-          background: s.bg,
-          color: s.fg,
-          border: `1px ${cancelled ? 'dashed' : 'solid'} ${s.bd}`,
+          background: c.bg,
+          color: c.fg,
+          border: `1px ${cancelled ? 'dashed' : 'solid'} ${c.bd}`,
           textDecoration: cancelled ? 'line-through' : 'none',
           cursor: cancelled ? 'pointer' : (drag ? 'grabbing' : 'grab'),
           opacity: isDragged && !ghost ? 0.35 : 1,
