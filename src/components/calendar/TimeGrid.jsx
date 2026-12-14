@@ -190,7 +190,7 @@ const TimeGrid = ({
     const selected = selectedId === b.id
     const endLabel = minToHHMM(startMin + duration)
     const timeLabel = `${minToHHMM(startMin)}–${endLabel}`
-    const sub = [b.treatment?.name, b.therapist?.name].filter(Boolean).join(' · ')
+    const sub = [b.treatment?.name, b.therapist?.name, b.roomNumber ? `Rm ${b.roomNumber}` : null].filter(Boolean).join(' · ')
 
     return (
       <button

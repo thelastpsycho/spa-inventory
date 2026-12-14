@@ -93,6 +93,18 @@ application-layer logic in the old Laravel app now lives either in
   `calendarUtils.js`'s `effectivePrice()` (keep both in sync if the discount
   math ever changes) — used by `BookingModal`'s live price preview,
   `BookingPanel`'s price row, and the Statistics CSV export.
+- **`bookings.room_number`** — the *guest's hotel room* for in-room service,
+  a free-text field like guest phone/email. Unrelated to `room_id`, which is
+  which of the spa's own treatment rooms was used; a booking can have both
+  (e.g. an in-room massage still gets assigned a spa room for
+  inventory/equipment tracking) or neither. Included in the Calendar page's
+  search box (guest name or room number) and in `TimeGrid`'s block subtitle
+  when present.
+- **CSV export**: `src/utils/csv.js` (`bookingsToCsvRows`/`toCsvContent`/
+  `downloadCsv`) is shared by the Statistics page's date-range export and the
+  Calendar page's export button, which exports whatever's currently visible
+  there — respecting the status chips, therapist/room filters, and search box
+  all at once, not just the date range.
 - **Auth**: Supabase Auth + a `profiles` table (`id` = `auth.users.id`).
   `handle_new_user()` auto-creates a profile row on signup via a trigger on
   `auth.users`. Row Level Security is enabled on every table; all business

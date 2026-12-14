@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { statisticsAPI, bookingAPI } from '../services/api'
-import { effectivePrice } from '../components/calendar/calendarUtils'
+import { bookingsToCsvRows, toCsvContent, downloadCsv } from '../utils/csv'
 import AlertDialog from '../components/AlertDialog'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 
@@ -275,54 +275,8 @@ const Statistics = () => {
         return
       }
 
-      const csvHeaders = ['Date', 'Time', 'Guest Name', 'Guest Email', 'Guest Phone', 'Treatment', 'Therapist', 'Room', 'Duration (min)', 'Price ($)', 'Discount', 'Final Price ($)', 'Status', 'Notes']
-
-      const csvRows = bookings.map(booking => {
-        const bookingDate = new Date(booking.start_time)
-        const timeStr = bookingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        const listPrice = booking.treatment?.price ?? ''
-        const discountLabel = !booking.discount_type || !booking.discount_amount
-          ? ''
-          : booking.discount_type === 'percentage' ? `${booking.discount_amount}%` : booking.discount_amount
-        const finalPrice = listPrice === '' ? '' : effectivePrice(listPrice, booking.discount_type, booking.discount_amount)
-        return [
-          bookingDate.toLocaleDateString(),
-          timeStr,
-          booking.guest_name || '',
-          booking.guest_email || '',
-          booking.guest_phone || '',
-          booking.treatment?.name || '',
-          booking.therapist?.name || '',
-          booking.room?.name || '',
-          booking.treatment?.duration || booking.duration || '',
-          listPrice,
-          discountLabel,
-          finalPrice,
-          booking.status || '',
-          booking.notes || ''
-        ]
-      })
-
-      const csvContent = [
-        csvHeaders.join(','),
-        ...csvRows.map(row => row.map(cell => {
-          const cellString = String(cell).replace(/"/g, '""')
-          return cellString.includes(',') || cellString.includes('"') || cellString.includes('\n')
-            ? `"${cellString}"`
-            : cellString
-        }).join(','))
-      ].join('\n')
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-      const link = document.createElement('a')
-      const url = URL.createObjectURL(blob)
-
-      link.setAttribute('href', url)
-      link.setAttribute('download', `spa-bookings-${startDate}-to-${endDate}.csv`)
-      link.style.visibility = 'hidden'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
+      const { headers, rows } = bookingsToCsvRows(bookings)
+      downloadCsv(toCsvContent(headers, rows), `spa-bookings-${startDate}-to-${endDate}.csv`)
 
     } catch (error) {
       console.error('Error exporting CSV:', error)

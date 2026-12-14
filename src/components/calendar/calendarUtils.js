@@ -138,6 +138,7 @@ export const normalizeBooking = (b) => {
     therapist: b.therapist,
     room: b.room,
     roomId: b.room_id,
+    roomNumber: b.room_number,
     therapistId: b.therapist_id,
   }
 }

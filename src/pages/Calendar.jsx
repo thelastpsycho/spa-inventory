@@ -11,6 +11,7 @@ import {
   STATUS, STATUS_ORDER, addDays, addMonths, startOfWeek, sameDay, ymd, hhmm, minToHHMM,
   getRange, formatTitle, normalizeBooking, normalizeBlock, therapistColorOf, effectivePrice,
 } from '../components/calendar/calendarUtils'
+import { bookingsToCsvRows, toCsvContent, downloadCsv } from '../utils/csv'
 
 const VIEWS = [
   { id: 'day', label: 'Day' },
@@ -51,6 +52,7 @@ const Calendar = () => {
   const [hidden, setHidden] = useState({ cancelled: true })
   const [therapistFilter, setTherapistFilter] = useState('')
   const [roomFilter, setRoomFilter] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
   const [showModal, setShowModal] = useState(false)
@@ -129,10 +131,12 @@ const Calendar = () => {
   useEffect(() => { fetchBlocks() }, [fetchBlocks])
 
   // ---------- derived data ----------
+  const search = searchQuery.trim().toLowerCase()
   const scoped = useMemo(() => bookings.filter((b) =>
     (!therapistFilter || String(b.therapistId) === String(therapistFilter)) &&
-    (view === 'day' || !roomFilter || String(b.roomId) === String(roomFilter))
-  ), [bookings, therapistFilter, roomFilter, view])
+    (view === 'day' || !roomFilter || String(b.roomId) === String(roomFilter)) &&
+    (!search || b.guest?.toLowerCase().includes(search) || b.roomNumber?.toLowerCase().includes(search))
+  ), [bookings, therapistFilter, roomFilter, view, search])
 
   const visible = useMemo(() => scoped.filter((b) => !hidden[b.status]), [scoped, hidden])
 
@@ -376,6 +380,16 @@ const Calendar = () => {
 
   const toggleStatus = (k) => setHidden((h) => ({ ...h, [k]: !h[k] }))
 
+  const handleExport = () => {
+    if (visible.length === 0) {
+      showAlert('error', 'No bookings to export for the current view/filters')
+      return
+    }
+    const { headers, rows } = bookingsToCsvRows(visible.map((b) => b.raw))
+    const label = `${ymd(range.start)}-to-${ymd(addDays(range.end, -1))}`
+    downloadCsv(toCsvContent(headers, rows), `spa-bookings-${label}.csv`)
+  }
+
   // ---------- render ----------
   const segBtn = (active) =>
     `px-4 py-2 text-sm rounded-md transition-colors ${active ? 'bg-white text-gray-900 font-semibold shadow-sm' : 'text-gray-600 font-medium hover:text-gray-900'}`
@@ -410,6 +424,14 @@ const Calendar = () => {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="h-11 px-[18px] rounded-lg border border-gray-200 bg-white text-gray-700 text-sm font-semibold flex items-center gap-2 hover:bg-gray-50"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" /></svg>
+              Export CSV
+            </button>
             <button
               type="button"
               onClick={() => openBlockModal(view !== 'month' ? { date } : null)}
@@ -454,6 +476,18 @@ const Calendar = () => {
             })}
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <svg className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name or room number..."
+                className="h-9 w-56 border border-gray-200 rounded-lg pl-8 pr-2.5 text-[13px] text-gray-900 bg-white placeholder-gray-400"
+              />
+            </div>
             <label className="flex items-center gap-2 text-[13px] text-gray-700">
               Therapist
               <select
@@ -645,6 +679,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
     guest_phone: booking?.guestPhone || '',
     nationality: booking?.nationality || '',
     source: booking?.source || '',
+    room_number: booking?.room_number || '',
     treatment_id: booking?.treatment?.id || '',
     therapist_id: booking?.therapist?.id || '',
     room_id: booking?.room?.id || '',
@@ -832,7 +867,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
               <h3 className={sectionHeadCls}>Guest Information</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className={labelCls}>Guest Name</label>
+                  <label className={labelCls}>Guest Name <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     required
@@ -872,7 +907,17 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                     onChange={(e) => setFormData({ ...formData, guest_phone: e.target.value })}
                   />
                 </div>
-                <div className="md:col-span-2">
+                <div>
+                  <label className={labelCls}>Room Number</label>
+                  <input
+                    type="text"
+                    className={inputCls}
+                    placeholder="e.g. 204 (for in-room service)"
+                    value={formData.room_number}
+                    onChange={(e) => setFormData({ ...formData, room_number: e.target.value })}
+                  />
+                </div>
+                <div>
                   <label className={labelCls}>Source / Company</label>
                   <input
                     type="text"
@@ -890,7 +935,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
               <h3 className={sectionHeadCls}>Booking Details</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
                 <div>
-                  <label className={labelCls}>Type</label>
+                  <label className={labelCls}>Type <span className="text-red-500">*</span></label>
                   <select
                     value={formData.type}
                     onChange={(e) => setFormData({ ...formData, type: e.target.value })}
@@ -902,7 +947,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                   </select>
                 </div>
                 <div>
-                  <label className={labelCls}>Status</label>
+                  <label className={labelCls}>Status <span className="text-red-500">*</span></label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
@@ -917,7 +962,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className={labelCls}>Treatment</label>
+                  <label className={labelCls}>Treatment <span className="text-red-500">*</span></label>
                   <SearchableDropdown
                     options={treatments}
                     value={formData.treatment_id}
@@ -936,7 +981,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Therapist</label>
+                  <label className={labelCls}>Therapist <span className="text-red-500">*</span></label>
                   <SearchableDropdown
                     options={therapists}
                     value={formData.therapist_id}
@@ -947,7 +992,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Room</label>
+                  <label className={labelCls}>Room <span className="text-red-500">*</span></label>
                   <SearchableDropdown
                     options={rooms}
                     value={formData.room_id}
@@ -966,7 +1011,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
               <h3 className={sectionHeadCls}>Appointment Time</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className={labelCls}>Date</label>
+                  <label className={labelCls}>Date <span className="text-red-500">*</span></label>
                   <input
                     type="date"
                     required
@@ -976,7 +1021,7 @@ const BookingModal = ({ booking, treatments, therapists, rooms, businessHours = 
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Time</label>
+                  <label className={labelCls}>Time <span className="text-red-500">*</span></label>
                   <input
                     type="time"
                     required

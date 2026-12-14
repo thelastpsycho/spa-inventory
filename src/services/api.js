@@ -89,7 +89,7 @@ export const bookingAPI = {
     if (params.treatment_id) query = query.eq('treatment_id', params.treatment_id)
     if (params.search) {
       query = query.or(
-        `guest_name.ilike.%${params.search}%,guest_phone.ilike.%${params.search}%,guest_email.ilike.%${params.search}%`
+        `guest_name.ilike.%${params.search}%,guest_phone.ilike.%${params.search}%,guest_email.ilike.%${params.search}%,room_number.ilike.%${params.search}%`
       )
     }
 

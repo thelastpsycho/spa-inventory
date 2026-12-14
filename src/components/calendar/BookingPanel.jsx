@@ -52,6 +52,7 @@ const BookingPanel = ({ booking, now, upNext = [], onSelect, onEdit, onComplete,
               <Row label="Treatment">{booking.treatment?.name || '—'}</Row>
               <Row label="Therapist">{booking.therapist?.name || '—'}</Row>
               <Row label="Room">{booking.room?.name || '—'}</Row>
+              {booking.roomNumber && <Row label="Guest Room">{booking.roomNumber}</Row>}
               <Row label="Price">
                 {booking.treatment?.price == null ? '—' : (() => {
                   const listPrice = Number(booking.treatment.price)
