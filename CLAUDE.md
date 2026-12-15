@@ -126,6 +126,21 @@ application-layer logic in the old Laravel app now lives either in
   therapist_performance instead unions primary + secondary as "assignments"
   so each therapist gets credit for their own (un-multiplied) pax rather than
   splitting or double-counting the booking's total.
+- **Calendar Day view grouping**: a "By room" / "By therapist" toggle next
+  to the view tabs (`Calendar.jsx`'s `GROUP_BY`, `groupBy` state) rebuilds
+  `dayColumns` from `therapists` instead of `rooms` and re-keys
+  `bookingsByCol`/`blocksByCol` off `therapistId` instead of `roomId` — only
+  Day view has this, Week/Month stay room-agnostic. `TimeGrid` itself didn't
+  need to know which grouping is active: a column just optionally carries
+  `roomId` or `therapistId`, and drag-to-move reads whichever is present to
+  decide if it should update `room_id` or `therapist_id`. A 2-pax booking
+  has no single therapist column, so in "By therapist" mode it renders
+  (and is draggable) under its primary therapist's column, plus a read-only
+  echo under its secondary's (`__dupSecondary` — locked the same way a
+  cancelled booking is, click-to-select only) so that therapist's column
+  still reflects it. The Therapist/Room filter dropdowns and the drag-select
+  block-creation shortcut each hide/retarget themselves to match whichever
+  grouping would make them redundant or ambiguous.
 - **Auth**: Supabase Auth + a `profiles` table (`id` = `auth.users.id`).
   `handle_new_user()` auto-creates a profile row on signup via a trigger on
   `auth.users`. Row Level Security is enabled on every table; all business

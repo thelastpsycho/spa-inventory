@@ -98,13 +98,22 @@ const TimeGrid = ({
       }
       const col = cols.find((c) => c.key === d.colKey)
       const startMin = clamp(minutesOfDay(b.start) + d.deltaMin, DAY_START_MIN, DAY_END_MIN - SNAP_MIN)
-      const baseDay = col?.roomId != null ? b.start : (col?.date || b.start)
+      // Day-view columns (room- or therapist-grouped) all share one `date`;
+      // Week-view columns are the date being dragged onto. Either way, a
+      // column's own `date` is the day the drop should land on.
+      const baseDay = col?.date || b.start
       const start = new Date(baseDay)
       start.setHours(0, 0, 0, 0)
       start.setMinutes(startMin)
-      const roomId = col?.roomId != null ? col.roomId : b.roomId
-      if (start.getTime() === b.start.getTime() && String(roomId) === String(b.roomId)) return
-      move?.(b, { start, roomId })
+      // A column anchors to whichever single resource it represents — a
+      // room (Day view grouped by room) or a therapist (Day view grouped by
+      // therapist); Week columns are plain days and anchor to neither.
+      const roomId = col?.roomId != null ? col.roomId : undefined
+      const therapistId = col?.therapistId != null ? col.therapistId : undefined
+      const roomChanged = roomId != null && String(roomId) !== String(b.roomId)
+      const therapistChanged = therapistId != null && String(therapistId) !== String(b.therapistId)
+      if (start.getTime() === b.start.getTime() && !roomChanged && !therapistChanged) return
+      move?.(b, { start, roomId, therapistId })
     }
     const cancel = (e) => {
       if (e.key === 'Escape') {
@@ -128,7 +137,10 @@ const TimeGrid = ({
     if (e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
-    const locked = booking.status === 'cancelled'
+    // A 2-pax booking's secondary occurrence (rendered in its second
+    // therapist's column when grouped by therapist) is a read-only echo of
+    // the primary occurrence — drag/resize from the primary instead.
+    const locked = booking.status === 'cancelled' || booking.__dupSecondary
     const d = {
       booking, colKey, origColKey: colKey, mode: locked ? 'none' : mode,
       startX: e.clientX, startY: e.clientY, deltaMin: 0, moved: false,
@@ -187,6 +199,7 @@ const TimeGrid = ({
     const lane = ghost ? 0 : b.lane || 0
     const w = 100 / lanes
     const cancelled = b.status === 'cancelled'
+    const dupSecondary = !!b.__dupSecondary
     const selected = selectedId === b.id
     const endLabel = minToHHMM(startMin + duration)
     const timeLabel = `${minToHHMM(startMin)}–${endLabel}`
@@ -210,9 +223,9 @@ const TimeGrid = ({
           padding: compact ? '5px 7px' : '7px 10px',
           background: c.bg,
           color: c.fg,
-          border: `1px ${cancelled ? 'dashed' : 'solid'} ${c.bd}`,
+          border: `1px ${cancelled || dupSecondary ? 'dashed' : 'solid'} ${c.bd}`,
           textDecoration: cancelled ? 'line-through' : 'none',
-          cursor: cancelled ? 'pointer' : (drag ? 'grabbing' : 'grab'),
+          cursor: cancelled || dupSecondary ? 'pointer' : (drag ? 'grabbing' : 'grab'),
           opacity: isDragged && !ghost ? 0.35 : 1,
           boxShadow: ghost ? '0 8px 24px rgba(17,24,39,0.18)' : (selected ? '0 0 0 2px #111827' : 'none'),
           zIndex: ghost ? 20 : (selected ? 3 : 2),
@@ -223,6 +236,7 @@ const TimeGrid = ({
           <span className="w-2 h-2 rounded-full flex-none" style={{ background: s.dot }} />
           <span className="truncate">{b.guest}</span>
           {b.pax > 1 && <span className="flex-none opacity-75">×{b.pax}</span>}
+          {dupSecondary && <span className="flex-none opacity-75">(2nd)</span>}
         </span>
         {height >= 36 && (
           <span className={`${compact ? 'text-[11px]' : 'text-xs'} opacity-90 truncate`}>
@@ -232,7 +246,7 @@ const TimeGrid = ({
         {height >= 56 && sub && (
           <span className={`${compact ? 'text-[11px]' : 'text-xs'} opacity-90 truncate`}>{sub}</span>
         )}
-        {!ghost && !cancelled && (
+        {!ghost && !cancelled && !dupSecondary && (
           <span
             aria-hidden="true"
             onPointerDown={(e) => beginDrag(e, b, col.key, 'resize')}

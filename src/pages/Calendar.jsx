@@ -19,6 +19,11 @@ const VIEWS = [
   { id: 'month', label: 'Month' },
 ]
 
+const GROUP_BY = [
+  { id: 'room', label: 'By room' },
+  { id: 'therapist', label: 'By therapist' },
+]
+
 const fmtMove = (d) =>
   d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -42,6 +47,7 @@ const toModalBooking = (b) => ({
 
 const Calendar = () => {
   const [view, setView] = useState('day')
+  const [groupBy, setGroupBy] = useState('room') // Day view only: 'room' | 'therapist'
   const [date, setDate] = useState(() => new Date())
   const [now, setNow] = useState(() => new Date())
   const [bookings, setBookings] = useState([])
@@ -133,12 +139,17 @@ const Calendar = () => {
   useEffect(() => { fetchBlocks() }, [fetchBlocks])
 
   // ---------- derived data ----------
+  const dayByRoom = view === 'day' && groupBy === 'room'
+  const dayByTherapist = view === 'day' && groupBy === 'therapist'
   const search = searchQuery.trim().toLowerCase()
+  // Each filter is skipped only in the Day-view grouping it'd be redundant
+  // for (columns already partition by that resource there); a 2-pax
+  // booking matches the therapist filter on either of its therapists.
   const scoped = useMemo(() => bookings.filter((b) =>
-    (!therapistFilter || String(b.therapistId) === String(therapistFilter)) &&
-    (view === 'day' || !roomFilter || String(b.roomId) === String(roomFilter)) &&
+    (dayByTherapist || !therapistFilter || String(b.therapistId) === String(therapistFilter) || String(b.therapistId2) === String(therapistFilter)) &&
+    (dayByRoom || !roomFilter || String(b.roomId) === String(roomFilter)) &&
     (!search || b.guest?.toLowerCase().includes(search) || b.roomNumber?.toLowerCase().includes(search))
-  ), [bookings, therapistFilter, roomFilter, view, search])
+  ), [bookings, therapistFilter, roomFilter, dayByRoom, dayByTherapist, search])
 
   const visible = useMemo(() => scoped.filter((b) => !hidden[b.status]), [scoped, hidden])
 
@@ -161,17 +172,34 @@ const Calendar = () => {
 
   const selected = bookings.find((b) => b.id === selectedId) || null
 
-  const dayColumns = useMemo(() => rooms.map((r) => {
-    const n = bookings.filter((b) => String(b.roomId) === String(r.id) && b.status !== 'cancelled').length
-    return {
-      key: String(r.id),
-      roomId: r.id,
-      label: r.name,
-      sublabel: `${n} ${n === 1 ? 'booking' : 'bookings'}`,
-      date,
-      isToday: sameDay(date, now),
+  const dayColumns = useMemo(() => {
+    if (groupBy === 'therapist') {
+      return therapists.map((t) => {
+        const n = bookings.filter((b) =>
+          (String(b.therapistId) === String(t.id) || String(b.therapistId2) === String(t.id)) && b.status !== 'cancelled'
+        ).length
+        return {
+          key: `t-${t.id}`,
+          therapistId: t.id,
+          label: t.name,
+          sublabel: `${n} ${n === 1 ? 'booking' : 'bookings'}`,
+          date,
+          isToday: sameDay(date, now),
+        }
+      })
     }
-  }), [rooms, bookings, date, now])
+    return rooms.map((r) => {
+      const n = bookings.filter((b) => String(b.roomId) === String(r.id) && b.status !== 'cancelled').length
+      return {
+        key: String(r.id),
+        roomId: r.id,
+        label: r.name,
+        sublabel: `${n} ${n === 1 ? 'booking' : 'bookings'}`,
+        date,
+        isToday: sameDay(date, now),
+      }
+    })
+  }, [groupBy, rooms, therapists, bookings, date, now])
 
   const weekColumns = useMemo(() => {
     const s = startOfWeek(date)
@@ -199,32 +227,52 @@ const Calendar = () => {
     })
   }, [date, now, scoped])
 
+  // When grouped by therapist, a 2-pax booking has no single column — it
+  // shows (and can be dragged) under its primary therapist's column, and
+  // echoes read-only under its secondary's (__dupSecondary, locked in
+  // TimeGrid) so that therapist's schedule still reflects it.
   const bookingsByCol = useMemo(() => {
     const map = {}
+    if (dayByTherapist) {
+      visible.forEach((b) => {
+        const key = `t-${b.therapistId}`
+        ;(map[key] = map[key] || []).push(b)
+        if (b.therapistId2 != null) {
+          const key2 = `t-${b.therapistId2}`
+          ;(map[key2] = map[key2] || []).push({ ...b, __dupSecondary: true })
+        }
+      })
+      return map
+    }
     visible.forEach((b) => {
       const key = view === 'day' ? String(b.roomId) : ymd(b.start)
       ;(map[key] = map[key] || []).push(b)
     })
     return map
-  }, [visible, view])
+  }, [visible, view, dayByTherapist])
 
-  // Day columns = rooms, so a room-anchored block renders in that room's
-  // column; week columns = days (any room), so every block lands in its
-  // day's column there. A therapist-only block (no room) has no column to
-  // sit in on the Day view — it shows as a banner above the grid instead.
+  // Day columns = rooms or therapists (whichever groupBy picked), so a
+  // block anchored to that same resource renders in its column; week
+  // columns are days (any resource), so every block lands in its day's
+  // column there. A block with no matching resource for the current Day
+  // grouping has no column to sit in — it shows as a banner above the grid.
   const blocksByCol = useMemo(() => {
     const map = {}
     blocks.forEach((bl) => {
-      const key = view === 'day' ? (bl.roomId != null ? String(bl.roomId) : null) : ymd(bl.start)
+      const key = view === 'day'
+        ? (dayByTherapist
+          ? (bl.therapistId != null ? `t-${bl.therapistId}` : null)
+          : (bl.roomId != null ? String(bl.roomId) : null))
+        : ymd(bl.start)
       if (key == null) return
       ;(map[key] = map[key] || []).push(bl)
     })
     return map
-  }, [blocks, view])
+  }, [blocks, view, dayByTherapist])
 
   const unanchoredBlocks = useMemo(
-    () => (view === 'day' ? blocks.filter((bl) => bl.roomId == null) : []),
-    [blocks, view]
+    () => (view === 'day' ? blocks.filter((bl) => (dayByTherapist ? bl.therapistId == null : bl.roomId == null)) : []),
+    [blocks, view, dayByTherapist]
   )
 
   const upNext = useMemo(() => {
@@ -245,7 +293,7 @@ const Calendar = () => {
   const openDay = (d) => { setDate(d); setView('day') }
 
   // ---------- create / edit ----------
-  const openCreate = (day, minutes, room = null) => {
+  const openCreate = (day, minutes, { room = null, therapist = null } = {}) => {
     setSelectedBooking({
       start: ymd(day),
       startTime: minToHHMM(minutes),
@@ -253,7 +301,7 @@ const Calendar = () => {
       guestEmail: '',
       guestPhone: '',
       treatment: null,
-      therapist: null,
+      therapist,
       room,
       notes: '',
       status: 'tentative',
@@ -264,8 +312,12 @@ const Calendar = () => {
   }
 
   const handleSlotClick = (col, minutes) => {
+    if (col.therapistId != null) {
+      openCreate(col.date, minutes, { therapist: therapists.find((t) => t.id === col.therapistId) || null })
+      return
+    }
     const room = col.roomId != null ? rooms.find((r) => r.id === col.roomId) || null : null
-    openCreate(col.date, minutes, room)
+    openCreate(col.date, minutes, { room })
   }
 
   const openEdit = (b) => {
@@ -283,6 +335,7 @@ const Calendar = () => {
     openBlockModal({
       date: col.date,
       roomId: col.roomId ?? null,
+      therapistId: col.therapistId ?? null,
       startTime: minToHHMM(startMin),
       endTime: minToHHMM(endMin),
     })
@@ -332,19 +385,29 @@ const Calendar = () => {
     })
   }
 
-  const handleMove = (b, { start, roomId }) => {
+  const handleMove = (b, { start, roomId, therapistId }) => {
+    // Dragging a 2-pax booking's (primary) column onto its own secondary
+    // therapist's column would assign the same person to both pax.
+    if (therapistId != null && b.therapistId2 != null && String(therapistId) === String(b.therapistId2)) {
+      showAlert('error', `${b.therapist2?.name || 'That therapist'} is already pax 2 on this booking — pick someone else.`)
+      return
+    }
     const end = new Date(start.getTime() + b.duration * 60000)
-    const roomChanged = String(roomId) !== String(b.roomId)
-    const newRoom = rooms.find((r) => String(r.id) === String(roomId))
+    const roomChanged = roomId != null && String(roomId) !== String(b.roomId)
+    const therapistChanged = therapistId != null && String(therapistId) !== String(b.therapistId)
+    const newRoom = roomChanged ? rooms.find((r) => String(r.id) === String(roomId)) : null
+    const newTherapist = therapistChanged ? therapists.find((t) => String(t.id) === String(therapistId)) : null
     const data = { start_time: start.toISOString(), duration: b.duration }
     if (roomChanged) data.room_id = roomId
+    if (therapistChanged) data.therapist_id = therapistId
+    const withLabel = [newRoom?.name, newTherapist?.name].filter(Boolean).join(' · ')
     confirmUpdate({
       booking: b,
       title: 'Move Booking',
-      message: `Move ${b.guest} to ${fmtMove(start)} – ${hhmm(end)}${roomChanged && newRoom ? ` in ${newRoom.name}` : ''}?`,
+      message: `Move ${b.guest} to ${fmtMove(start)} – ${hhmm(end)}${withLabel ? ` in ${withLabel}` : ''}?`,
       confirmText: 'Move Booking',
       data,
-      success: `Booking moved to ${fmtMove(start)}${roomChanged && newRoom ? ` · ${newRoom.name}` : ''}`,
+      success: `Booking moved to ${fmtMove(start)}${withLabel ? ` · ${withLabel}` : ''}`,
     })
   }
 
@@ -395,7 +458,7 @@ const Calendar = () => {
 
   // ---------- render ----------
   const segBtn = (active) =>
-    `px-4 py-2 text-sm rounded-md transition-colors ${active ? 'bg-white text-gray-900 font-semibold shadow-sm' : 'text-gray-600 font-medium hover:text-gray-900'}`
+    `px-3 py-1.5 text-xs rounded-md transition-colors ${active ? 'bg-white text-gray-900 font-semibold shadow-sm' : 'text-gray-600 font-medium hover:text-gray-900'}`
   const iconBtn = 'w-10 h-10 border border-gray-200 bg-white rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-50'
   const showPanel = !!selected
 
@@ -427,6 +490,15 @@ const Calendar = () => {
                 </button>
               ))}
             </div>
+            {view === 'day' && (
+              <div role="tablist" aria-label="Group Day view by" className="flex bg-gray-100 rounded-lg p-0.5 gap-0.5">
+                {GROUP_BY.map((g) => (
+                  <button key={g.id} type="button" role="tab" aria-selected={groupBy === g.id} onClick={() => setGroupBy(g.id)} className={segBtn(groupBy === g.id)}>
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               onClick={handleExport}
@@ -491,18 +563,20 @@ const Calendar = () => {
                 className="h-7 w-48 border border-gray-200 rounded-lg pl-7 pr-2 text-xs text-gray-900 bg-white placeholder-gray-400"
               />
             </div>
-            <label className="flex items-center gap-1.5 text-xs text-gray-700">
-              Therapist
-              <select
-                value={therapistFilter}
-                onChange={(e) => setTherapistFilter(e.target.value)}
-                className="h-7 border border-gray-200 rounded-lg px-2 text-xs text-gray-900 bg-white"
-              >
-                <option value="">All therapists</option>
-                {therapists.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </label>
-            {view !== 'day' && (
+            {!dayByTherapist && (
+              <label className="flex items-center gap-1.5 text-xs text-gray-700">
+                Therapist
+                <select
+                  value={therapistFilter}
+                  onChange={(e) => setTherapistFilter(e.target.value)}
+                  className="h-7 border border-gray-200 rounded-lg px-2 text-xs text-gray-900 bg-white"
+                >
+                  <option value="">All therapists</option>
+                  {therapists.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+            )}
+            {!dayByRoom && (
               <label className="flex items-center gap-1.5 text-xs text-gray-700">
                 Room
                 <select

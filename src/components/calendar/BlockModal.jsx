@@ -21,7 +21,7 @@ const toggle = (set, id) => (set.includes(id) ? set.filter((x) => x !== id) : [.
  */
 const BlockModal = ({ rooms, therapists, initial, onClose, onSaved, setAlert }) => {
   const [roomIds, setRoomIds] = useState(initial?.roomId != null ? [initial.roomId] : [])
-  const [therapistIds, setTherapistIds] = useState([])
+  const [therapistIds, setTherapistIds] = useState(initial?.therapistId != null ? [initial.therapistId] : [])
   const [startDate, setStartDate] = useState(initial?.date ? ymd(initial.date) : ymd(new Date()))
   const [endDate, setEndDate] = useState(initial?.date ? ymd(initial.date) : ymd(new Date()))
   const [allDay, setAllDay] = useState(!initial?.startTime)
