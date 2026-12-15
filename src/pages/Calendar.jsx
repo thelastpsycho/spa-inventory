@@ -9,7 +9,7 @@ import BookingPanel from '../components/calendar/BookingPanel'
 import BlockModal from '../components/calendar/BlockModal'
 import {
   STATUS, STATUS_ORDER, addDays, addMonths, startOfWeek, sameDay, ymd, hhmm, minToHHMM,
-  getRange, formatTitle, normalizeBooking, normalizeBlock, therapistColorOf, roomColorOf, effectivePrice,
+  getRange, formatTitle, normalizeBooking, normalizeBlock, therapistColorMap, roomColorMap, colorOf, effectivePrice,
 } from '../components/calendar/calendarUtils'
 import { bookingsToCsvRows, toCsvContent, downloadCsv } from '../utils/csv'
 
@@ -141,6 +141,8 @@ const Calendar = () => {
   // ---------- derived data ----------
   const dayByRoom = view === 'day' && groupBy === 'room'
   const dayByTherapist = view === 'day' && groupBy === 'therapist'
+  const therapistColors = useMemo(() => therapistColorMap(therapists), [therapists])
+  const roomColors = useMemo(() => roomColorMap(rooms), [rooms])
   const search = searchQuery.trim().toLowerCase()
   // Each filter is skipped only in the Day-view grouping it'd be redundant
   // for (columns already partition by that resource there); a 2-pax
@@ -599,7 +601,7 @@ const Calendar = () => {
                 otherwise have to read off each booking individually. */}
             <span className="text-xs text-gray-500 mr-1">{dayByTherapist ? 'Room colors' : 'Therapist colors'}</span>
             {(dayByTherapist ? rooms : therapists).map((item) => {
-              const c = dayByTherapist ? roomColorOf(item.id) : therapistColorOf(item.id)
+              const c = colorOf(dayByTherapist ? roomColors : therapistColors, item.id)
               return (
                 <span
                   key={item.id}
@@ -664,6 +666,7 @@ const Calendar = () => {
               minColWidth={view === 'day' ? 140 : 110}
               compact={view === 'week'}
               colorBy={dayByTherapist ? 'room' : 'therapist'}
+              colorMap={dayByTherapist ? roomColors : therapistColors}
               onSelect={setSelectedId}
               onSlotClick={handleSlotClick}
               onMove={handleMove}

@@ -53,21 +53,21 @@ const ROOM_PALETTE = [
 ]
 const UNASSIGNED_COLOR = { bg: '#f3f4f6', fg: '#374151', bd: '#e5e7eb' }
 
-const hashString = (str) => {
-  let h = 0
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0
-  return Math.abs(h)
+// Assign by stable list position (sorted by id) rather than hashing the id —
+// a hash into an 8-10 color palette collides often with only a handful of
+// rooms/therapists (birthday paradox), which is exactly what a hash-based
+// version of this did. Position-based assignment can't collide at all as
+// long as there are no more rooms/therapists than palette colors; past that
+// it wraps around, which is the best any fixed palette can do anyway.
+const buildColorMap = (items, palette) => {
+  const map = {}
+  ;[...items].sort((a, b) => a.id - b.id).forEach((item, i) => { map[item.id] = palette[i % palette.length] })
+  return map
 }
 
-export const therapistColorOf = (therapistId) =>
-  therapistId == null
-    ? UNASSIGNED_COLOR
-    : THERAPIST_PALETTE[hashString(String(therapistId)) % THERAPIST_PALETTE.length]
-
-export const roomColorOf = (roomId) =>
-  roomId == null
-    ? UNASSIGNED_COLOR
-    : ROOM_PALETTE[hashString(String(roomId)) % ROOM_PALETTE.length]
+export const therapistColorMap = (therapists) => buildColorMap(therapists, THERAPIST_PALETTE)
+export const roomColorMap = (rooms) => buildColorMap(rooms, ROOM_PALETTE)
+export const colorOf = (map, id) => (id != null && map[id]) || UNASSIGNED_COLOR
 
 export const parseTs = (s) => new Date(String(s).replace('.000000Z', 'Z'))
 

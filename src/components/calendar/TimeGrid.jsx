@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DAY_START_HOUR, DAY_END_HOUR, DAY_START_MIN, DAY_END_MIN, SLOT_MIN, PX_PER_MIN, SNAP_MIN, GRID_HEIGHT,
-  statusOf, therapistColorOf, roomColorOf, minutesOfDay, minToHHMM, layoutLanes, startOfDay, addDays,
+  statusOf, colorOf, minutesOfDay, minToHHMM, layoutLanes, startOfDay, addDays,
 } from './calendarUtils'
 
 const gridBackground = {
@@ -23,9 +23,12 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
  * colorBy: 'therapist' (default) or 'room' — which identity each booking's
  * color encodes. Pick whichever the columns *aren't* already grouped by, so
  * the color always tells you the thing the column itself can't.
+ * colorMap: { [id]: { bg, fg, bd } } — from therapistColorMap()/roomColorMap(),
+ * matching colorBy.
  */
 const TimeGrid = ({
-  columns, bookingsByCol, blocksByCol = {}, selectedId, now, minColWidth = 140, compact = false, colorBy = 'therapist',
+  columns, bookingsByCol, blocksByCol = {}, selectedId, now, minColWidth = 140, compact = false,
+  colorBy = 'therapist', colorMap = {},
   onSelect, onSlotClick, onMove, onResize, onRangeSelect, onBlockClick,
 }) => {
   const [drag, setDrag] = useState(null)
@@ -188,7 +191,7 @@ const TimeGrid = ({
 
   const renderBooking = (b, col, { ghost = false } = {}) => {
     const s = statusOf(b.status)
-    const c = colorBy === 'room' ? roomColorOf(b.roomId) : therapistColorOf(b.therapistId)
+    const c = colorOf(colorMap, colorBy === 'room' ? b.roomId : b.therapistId)
     const isDragged = drag?.moved && drag.booking.id === b.id
     let startMin = minutesOfDay(b.start)
     let duration = b.duration
