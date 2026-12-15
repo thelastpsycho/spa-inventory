@@ -575,7 +575,7 @@ const Calendar = () => {
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggleStatus(k)}
-                  className={`h-7 px-2.5 rounded-full flex items-center gap-1.5 text-xs font-medium ${
+                  className={`h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[11px] font-medium ${
                     on ? 'bg-white text-gray-900 border border-gray-200' : 'bg-gray-50 text-gray-500 border border-dashed border-gray-300 line-through'
                   }`}
                 >
