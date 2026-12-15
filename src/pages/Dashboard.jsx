@@ -111,7 +111,7 @@ const Dashboard = () => {
           <div className="px-6 py-5 border-b border-gray-200">
             <div className="flex justify-between items-center">
               <h2 className="text-lg font-semibold text-brand-900">Upcoming Bookings</h2>
-              <Link to="/calendar" className="text-sm text-gray-600 hover:text-brand-900 transition-colors">
+              <Link to="/backoffice/calendar" className="text-sm text-gray-600 hover:text-brand-900 transition-colors">
                 View Calendar →
               </Link>
             </div>
@@ -160,7 +160,7 @@ const Dashboard = () => {
           <div className="p-4">
             <div className="space-y-1">
               <Link
-                to="/calendar"
+                to="/backoffice/calendar"
                 className="flex items-center p-3 rounded-xl hover:bg-gray-50 transition-all group"
               >
                 <div className="w-10 h-10 rounded-xl bg-brand-900 flex items-center justify-center mr-3">
@@ -171,7 +171,7 @@ const Dashboard = () => {
                 <span className="text-sm font-medium text-gray-900 group-hover:text-brand-900">New Booking</span>
               </Link>
               <Link
-                to="/settings"
+                to="/backoffice/settings"
                 className="flex items-center p-3 rounded-xl hover:bg-gray-50 transition-all group"
               >
                 <div className="w-10 h-10 rounded-xl bg-brand-900 flex items-center justify-center mr-3">
@@ -182,7 +182,7 @@ const Dashboard = () => {
                 <span className="text-sm font-medium text-gray-900 group-hover:text-brand-900">Manage Therapists</span>
               </Link>
               <Link
-                to="/products"
+                to="/backoffice/products"
                 className="flex items-center p-3 rounded-xl hover:bg-gray-50 transition-all group"
               >
                 <div className="w-10 h-10 rounded-xl bg-brand-900 flex items-center justify-center mr-3">

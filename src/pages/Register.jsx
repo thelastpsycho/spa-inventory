@@ -25,7 +25,7 @@ const Register = () => {
 
     try {
       await register(name, email, password, passwordConfirmation)
-      navigate('/')
+      navigate('/backoffice')
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed')
     } finally {
@@ -130,7 +130,7 @@ const Register = () => {
 
           <div className="text-center">
             <Link
-              to="/login"
+              to="/backoffice/login"
               className="text-sm font-medium text-gray-600 hover:text-brand-900 transition-colors duration-200"
             >
               Already have an account? <span className="text-brand-900">Sign in</span>

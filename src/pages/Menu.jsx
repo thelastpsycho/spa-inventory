@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './lib/supabaseClient'
-import logo from './sakanti-logo.svg'
+import { supabase } from '../lib/supabaseClient'
+import sakantiLogo from '../assets/sakanti-logo.svg'
 
 const formatPrice = (price) =>
   Number(price).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 
-const App = () => {
+// Public, read-only guest treatment menu — no auth (see App.jsx: this route
+// sits outside the /backoffice auth gate). Reads `treatments` as the
+// Supabase `anon` role; see supabase/migrations/20261215100000_menu_public_read.sql
+// for the RLS policy that allows it.
+const Menu = () => {
   const [treatments, setTreatments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -31,7 +35,7 @@ const App = () => {
   return (
     <div className="min-h-screen bg-white">
       <header className="flex flex-col items-center gap-3 px-6 pt-10 pb-6">
-        <img src={logo} alt="Sakanti Spa" className="h-8" />
+        <img src={sakantiLogo} alt="Sakanti Spa" className="h-8" />
         <h1 className="text-sm font-medium tracking-[0.2em] uppercase text-gray-500">Treatment Menu</h1>
       </header>
 
@@ -75,4 +79,4 @@ const App = () => {
   )
 }
 
-export default App
+export default Menu
