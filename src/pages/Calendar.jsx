@@ -58,6 +58,8 @@ const Calendar = () => {
   const [businessHours, setBusinessHours] = useState([])
   const [loading, setLoading] = useState(true)
   const [hidden, setHidden] = useState({ cancelled: true })
+  const [hiddenTherapists, setHiddenTherapists] = useState({})
+  const [hiddenRooms, setHiddenRooms] = useState({})
   const [therapistFilter, setTherapistFilter] = useState('')
   const [roomFilter, setRoomFilter] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -153,7 +155,37 @@ const Calendar = () => {
     (!search || b.guest?.toLowerCase().includes(search) || b.roomNumber?.toLowerCase().includes(search))
   ), [bookings, therapistFilter, roomFilter, dayByRoom, dayByTherapist, search])
 
-  const visible = useMemo(() => scoped.filter((b) => !hidden[b.status]), [scoped, hidden])
+  // A 2-pax booking is hidden if *either* its therapist is toggled off,
+  // matching how the therapist filter dropdown already matches on both.
+  const visible = useMemo(() => scoped.filter((b) =>
+    !hidden[b.status] &&
+    !hiddenTherapists[b.therapistId] &&
+    !(b.therapistId2 != null && hiddenTherapists[b.therapistId2]) &&
+    !hiddenRooms[b.roomId]
+  ), [scoped, hidden, hiddenTherapists, hiddenRooms])
+
+  // Legend counts always reflect every therapist/room regardless of which
+  // one the Day view happens to be grouped by (unlike dayColumns' counts,
+  // which only cover the grouped-by resource) — same bookings-not-scoped
+  // source the status chip badges use, so toggling a chip off doesn't
+  // change its own count.
+  const therapistCounts = useMemo(() => {
+    const m = {}
+    bookings.forEach((b) => {
+      if (b.status === 'cancelled') return
+      m[b.therapistId] = (m[b.therapistId] || 0) + 1
+      if (b.therapistId2 != null) m[b.therapistId2] = (m[b.therapistId2] || 0) + 1
+    })
+    return m
+  }, [bookings])
+  const roomCounts = useMemo(() => {
+    const m = {}
+    bookings.forEach((b) => {
+      if (b.status === 'cancelled') return
+      m[b.roomId] = (m[b.roomId] || 0) + 1
+    })
+    return m
+  }, [bookings])
 
   const counts = useMemo(() => {
     const c = {}
@@ -447,6 +479,8 @@ const Calendar = () => {
   })
 
   const toggleStatus = (k) => setHidden((h) => ({ ...h, [k]: !h[k] }))
+  const toggleTherapist = (id) => setHiddenTherapists((h) => ({ ...h, [id]: !h[id] }))
+  const toggleRoom = (id) => setHiddenRooms((h) => ({ ...h, [id]: !h[id] }))
 
   const handleExport = () => {
     if (visible.length === 0) {
@@ -602,14 +636,22 @@ const Calendar = () => {
             <span className="text-xs text-gray-500 mr-1">{dayByTherapist ? 'Room colors' : 'Therapist colors'}</span>
             {(dayByTherapist ? rooms : therapists).map((item) => {
               const c = colorOf(dayByTherapist ? roomColors : therapistColors, item.id)
+              const on = !(dayByTherapist ? hiddenRooms : hiddenTherapists)[item.id]
+              const count = (dayByTherapist ? roomCounts : therapistCounts)[item.id] || 0
               return (
-                <span
+                <button
                   key={item.id}
-                  className="h-6 px-2 rounded-full flex items-center text-[11px] font-medium"
-                  style={{ background: c.bg, color: c.fg, border: `1px solid ${c.bd}` }}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => (dayByTherapist ? toggleRoom : toggleTherapist)(item.id)}
+                  className={`h-6 px-2 rounded-full flex items-center gap-1 text-[11px] font-medium ${
+                    on ? '' : 'bg-gray-50 text-gray-400 border border-dashed border-gray-300 line-through'
+                  }`}
+                  style={on ? { background: c.bg, color: c.fg, border: `1px solid ${c.bd}` } : undefined}
                 >
                   {item.name}
-                </span>
+                  <span className="font-semibold opacity-80">{count}</span>
+                </button>
               )
             })}
           </div>

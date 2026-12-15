@@ -153,6 +153,13 @@ application-layer logic in the old Laravel app now lives either in
   hashing the id into the palette — hashing a handful of ids into an
   8-10 color palette collides often (birthday paradox), which is exactly
   what an earlier version of this did (two rooms rendered identically).
+  That same legend row is clickable — `hiddenTherapists`/`hiddenRooms`
+  state (`toggleTherapist`/`toggleRoom`) hide a resource's bookings from
+  `visible` exactly like the status chips' `hidden` map already does for
+  statuses (dashed/line-through when off, count badge unaffected by the
+  toggle since it's read off `bookings`, not `scoped`/`visible`) — a
+  separate, combinable mechanism from the single-select Therapist/Room
+  filter dropdowns above it.
 - **Auth**: Supabase Auth + a `profiles` table (`id` = `auth.users.id`).
   `handle_new_user()` auto-creates a profile row on signup via a trigger on
   `auth.users`. Row Level Security is enabled on every table; all business
