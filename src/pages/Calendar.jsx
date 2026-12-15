@@ -9,7 +9,7 @@ import BookingPanel from '../components/calendar/BookingPanel'
 import BlockModal from '../components/calendar/BlockModal'
 import {
   STATUS, STATUS_ORDER, addDays, addMonths, startOfWeek, sameDay, ymd, hhmm, minToHHMM,
-  getRange, formatTitle, normalizeBooking, normalizeBlock, therapistColorOf, effectivePrice,
+  getRange, formatTitle, normalizeBooking, normalizeBlock, therapistColorOf, roomColorOf, effectivePrice,
 } from '../components/calendar/calendarUtils'
 import { bookingsToCsvRows, toCsvContent, downloadCsv } from '../utils/csv'
 
@@ -592,18 +592,21 @@ const Calendar = () => {
           </div>
         </div>
 
-        {view !== 'month' && therapists.length > 0 && (
+        {view !== 'month' && (dayByTherapist ? rooms.length > 0 : therapists.length > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-gray-100">
-            <span className="text-xs text-gray-500 mr-1">Therapist colors</span>
-            {therapists.map((t) => {
-              const c = therapistColorOf(t.id)
+            {/* Grouped by therapist, the column already says who — so the
+                color instead answers "which room", the thing you'd
+                otherwise have to read off each booking individually. */}
+            <span className="text-xs text-gray-500 mr-1">{dayByTherapist ? 'Room colors' : 'Therapist colors'}</span>
+            {(dayByTherapist ? rooms : therapists).map((item) => {
+              const c = dayByTherapist ? roomColorOf(item.id) : therapistColorOf(item.id)
               return (
                 <span
-                  key={t.id}
+                  key={item.id}
                   className="h-6 px-2 rounded-full flex items-center text-[11px] font-medium"
                   style={{ background: c.bg, color: c.fg, border: `1px solid ${c.bd}` }}
                 >
-                  {t.name}
+                  {item.name}
                 </span>
               )
             })}
@@ -660,6 +663,7 @@ const Calendar = () => {
               now={now}
               minColWidth={view === 'day' ? 140 : 110}
               compact={view === 'week'}
+              colorBy={dayByTherapist ? 'room' : 'therapist'}
               onSelect={setSelectedId}
               onSlotClick={handleSlotClick}
               onMove={handleMove}

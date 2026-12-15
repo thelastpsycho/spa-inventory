@@ -36,6 +36,21 @@ const THERAPIST_PALETTE = [
   { bg: '#e0f2fe', fg: '#075985', bd: '#bae6fd' }, // sky
   { bg: '#ecfccb', fg: '#3f6212', bd: '#d9f99d' }, // lime
 ]
+// Separate palette for per-room coloring (Day view grouped by therapist —
+// the column already says who, so the booking's color instead answers
+// "which room", the thing that'd otherwise take reading the sub-label for).
+// Deliberately different hues from THERAPIST_PALETTE so the two schemes are
+// never mistaken for each other if seen back to back.
+const ROOM_PALETTE = [
+  { bg: '#fee2e2', fg: '#991b1b', bd: '#fecaca' }, // red
+  { bg: '#dcfce7', fg: '#166534', bd: '#bbf7d0' }, // green
+  { bg: '#dbeafe', fg: '#1e40af', bd: '#bfdbfe' }, // blue
+  { bg: '#fef3c7', fg: '#92400e', bd: '#fde68a' }, // amber
+  { bg: '#f3e8ff', fg: '#6d28d9', bd: '#e9d5ff' }, // violet
+  { bg: '#fdf2f8', fg: '#a21caf', bd: '#fbcfe8' }, // magenta
+  { bg: '#ecfeff', fg: '#0e7490', bd: '#cffafe' }, // teal-blue
+  { bg: '#f7fee7', fg: '#4d7c0f', bd: '#d9f99d' }, // olive
+]
 const UNASSIGNED_COLOR = { bg: '#f3f4f6', fg: '#374151', bd: '#e5e7eb' }
 
 const hashString = (str) => {
@@ -48,6 +63,11 @@ export const therapistColorOf = (therapistId) =>
   therapistId == null
     ? UNASSIGNED_COLOR
     : THERAPIST_PALETTE[hashString(String(therapistId)) % THERAPIST_PALETTE.length]
+
+export const roomColorOf = (roomId) =>
+  roomId == null
+    ? UNASSIGNED_COLOR
+    : ROOM_PALETTE[hashString(String(roomId)) % ROOM_PALETTE.length]
 
 export const parseTs = (s) => new Date(String(s).replace('.000000Z', 'Z'))
 

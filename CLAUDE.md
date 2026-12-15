@@ -140,7 +140,15 @@ application-layer logic in the old Laravel app now lives either in
   cancelled booking is, click-to-select only) so that therapist's column
   still reflects it. The Therapist/Room filter dropdowns and the drag-select
   block-creation shortcut each hide/retarget themselves to match whichever
-  grouping would make them redundant or ambiguous.
+  grouping would make them redundant or ambiguous. `TimeGrid`'s new
+  `colorBy` prop ('therapist' | 'room') flips with it: grouped by room, a
+  booking's color still encodes its therapist (`therapistColorOf()`,
+  unchanged); grouped by therapist, the column already says who, so the
+  color instead encodes the room (`roomColorOf()`, a separate palette in
+  `calendarUtils.js` so the two schemes are never visually confused) —
+  that's the thing you'd otherwise have to read off each booking to know.
+  The header's color-key legend and each block's sub-label text flip the
+  same way.
 - **Auth**: Supabase Auth + a `profiles` table (`id` = `auth.users.id`).
   `handle_new_user()` auto-creates a profile row on signup via a trigger on
   `auth.users`. Row Level Security is enabled on every table; all business

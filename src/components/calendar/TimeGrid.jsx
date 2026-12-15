@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DAY_START_HOUR, DAY_END_HOUR, DAY_START_MIN, DAY_END_MIN, SLOT_MIN, PX_PER_MIN, SNAP_MIN, GRID_HEIGHT,
-  statusOf, therapistColorOf, minutesOfDay, minToHHMM, layoutLanes, startOfDay, addDays,
+  statusOf, therapistColorOf, roomColorOf, minutesOfDay, minToHHMM, layoutLanes, startOfDay, addDays,
 } from './calendarUtils'
 
 const gridBackground = {
@@ -20,9 +20,12 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
  * columns: [{ key, label, sublabel?, isToday?, date, roomId?, onHeaderClick? }]
  * bookingsByCol: { [colKey]: normalizedBooking[] }
  * onMove(booking, { start: Date, roomId }) / onResize(booking, minutes) / onSlotClick(col, minutes)
+ * colorBy: 'therapist' (default) or 'room' — which identity each booking's
+ * color encodes. Pick whichever the columns *aren't* already grouped by, so
+ * the color always tells you the thing the column itself can't.
  */
 const TimeGrid = ({
-  columns, bookingsByCol, blocksByCol = {}, selectedId, now, minColWidth = 140, compact = false,
+  columns, bookingsByCol, blocksByCol = {}, selectedId, now, minColWidth = 140, compact = false, colorBy = 'therapist',
   onSelect, onSlotClick, onMove, onResize, onRangeSelect, onBlockClick,
 }) => {
   const [drag, setDrag] = useState(null)
@@ -185,7 +188,7 @@ const TimeGrid = ({
 
   const renderBooking = (b, col, { ghost = false } = {}) => {
     const s = statusOf(b.status)
-    const c = therapistColorOf(b.therapistId)
+    const c = colorBy === 'room' ? roomColorOf(b.roomId) : therapistColorOf(b.therapistId)
     const isDragged = drag?.moved && drag.booking.id === b.id
     let startMin = minutesOfDay(b.start)
     let duration = b.duration
@@ -204,7 +207,13 @@ const TimeGrid = ({
     const endLabel = minToHHMM(startMin + duration)
     const timeLabel = `${minToHHMM(startMin)}–${endLabel}`
     const therapistLabel = [b.therapist?.name, b.therapist2?.name].filter(Boolean).join(' & ')
-    const sub = [b.treatment?.name, therapistLabel, b.roomNumber ? `Rm ${b.roomNumber}` : null].filter(Boolean).join(' · ')
+    // The column already says whichever of room/therapist colorBy is NOT
+    // encoding, so only spell out the other one here to avoid redundancy.
+    const sub = [
+      b.treatment?.name,
+      colorBy === 'room' ? b.room?.name : therapistLabel,
+      b.roomNumber ? `Rm ${b.roomNumber}` : null,
+    ].filter(Boolean).join(' · ')
 
     return (
       <button
