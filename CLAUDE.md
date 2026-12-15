@@ -4,37 +4,89 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Spa booking and inventory management system. React frontend talking directly
-to a Supabase (Postgres) backend — there is no application server. The repo
-used to have a Laravel API (`backend/`); it was removed and its business
-logic was ported into Postgres triggers/functions.
+Spa booking and inventory management, as two separate React frontends
+sharing one Supabase (Postgres) database and served from one domain —
+there is no application server. The repo used to have a Laravel API
+(`backend/`); it was removed and its business logic was ported into
+Postgres triggers/functions.
+
+- **`admin/`** — the staff booking/inventory admin (this is the app most of
+  this file documents). Authenticated users only. Served at `/backoffice`.
+- **`menu/`** — a public, read-only guest treatment menu. No login; reads
+  `treatments` as the Supabase `anon` role (see "Menu app" below). Served
+  at `/treatments`.
+
+Each is an independent Vite app (own `package.json`, own `.env`, own
+`src/`), but both are built and deployed together as **one Vercel project**
+on one domain — `scripts/build.sh` builds each independently and assembles
+their output under one root `dist/` (`dist/backoffice`, `dist/treatments`);
+the root `vercel.json` rewrites `/backoffice/*` and `/treatments/*` to each
+app's `index.html` (SPA fallback — real asset files are still served
+directly, Vercel checks the filesystem before applying a rewrite) and
+redirects `/` to `/backoffice`. Both point at the same Supabase project and
+the same `supabase/migrations/` at the repo root. Because they share one
+Vercel project, they also share its environment variables — no separate
+config needed for `menu/`'s `VITE_SUPABASE_URL`/`VITE_SUPABASE_PUBLISHABLE_KEY`
+at deploy time, only for local dev (each app's own `.env`).
+
+Each app's own `vite.config.js` sets `base` to its mount path in production
+only (`/backoffice/` or `/treatments/`, falling back to `/` so local `npm run
+dev` is unaffected) so built asset URLs resolve correctly once nested under
+that path; `admin/src/main.jsx`'s `BrowserRouter` sets a matching
+`basename` so its internal routes (`/backoffice/calendar`, etc.) work the
+same way. If either app is ever deployed standalone again instead of
+through the combined build, these need to be reverted to plain `/`.
 
 ## Commands
 
+Build everything (what Vercel runs) from the repo root:
+
+```bash
+npm run build     # scripts/build.sh — builds admin/ and menu/, assembles dist/
+```
+
+For local dev, run from inside `admin/` or `menu/` (neither's `npm run dev`
+depends on the other):
+
 ```bash
 npm install
-npm run dev       # Vite dev server on http://localhost:3000
-npm run build     # production build to dist/
-npm run preview   # serve the production build locally
-npm run lint      # eslint — note: no eslint config file exists yet, this currently errors out of the box
+npm run dev       # Vite dev server — admin on :3000, menu on :3001
+npm run build     # that app's own production build to its own dist/
+npm run preview   # serve that app's own production build locally
+npm run lint      # admin only — eslint, note: no config file exists yet, this currently errors out of the box
 ```
 
 There is no test suite in this repo.
 
-Database changes live in `supabase/migrations/*.sql`, applied either by
-pasting them into the Supabase Dashboard SQL Editor, or via the Supabase CLI:
+Database changes live in `supabase/migrations/*.sql` (shared by both apps),
+applied either by pasting them into the Supabase Dashboard SQL Editor, or via
+the Supabase CLI, run from the repo root:
 
 ```bash
 supabase link --project-ref <project-ref>
 supabase db push
 ```
 
-## Architecture
+## Menu app
 
-**No backend server.** The frontend (`src`) talks straight to
+`menu/` is a public guest-facing treatment menu — no auth, no booking
+actions, just `treatments.{name, description, duration, price}` rendered
+read-only (`menu/src/App.jsx`). Because it has no session, it reads
+Postgres as the `anon` role, which every other table deliberately withholds
+read access from (see "Permissions" below — business tables are
+authenticated-only; access is otherwise gated in the frontend, not RLS).
+`supabase/migrations/20261215100000_menu_public_read.sql` adds the one RLS
+policy this needs: `anon` can `select` from `treatments` where
+`deleted_at is null and is_active = true`. If the menu ever needs another
+table (e.g. room photos), it needs its own narrowly-scoped anon policy the
+same way — never widen an existing authenticated-only policy to cover it.
+
+## Admin app architecture
+
+**No backend server.** The frontend (`admin/src`) talks straight to
 Supabase via `@supabase/supabase-js`. Anything that used to be
 application-layer logic in the old Laravel app now lives either in
-`src/services/api.js` or directly in Postgres
+`admin/src/services/api.js` or directly in Postgres
 (`supabase/migrations/20261112120000_init_schema.sql`):
 
 - **`bookings_before_write()`** trigger (BEFORE INSERT/UPDATE on `bookings`) —
@@ -53,7 +105,7 @@ application-layer logic in the old Laravel app now lives either in
   no-app-server way as double-booking: `blocks_before_write()` rejects a
   block created over an active booking, and `bookings_before_write()` was
   extended to reject a booking created over a block — both directions are
-  hard DB constraints, not just a UI warning. `src/components/calendar/BlockModal.jsx`
+  hard DB constraints, not just a UI warning. `admin/src/components/calendar/BlockModal.jsx`
   is the bulk-create UI (pick rooms/therapists, a date range, all-day or a
   specific time, one row per resource per day unless "all day" — then one
   continuous row per resource spanning the whole range); `TimeGrid.jsx`'s
@@ -100,7 +152,7 @@ application-layer logic in the old Laravel app now lives either in
   inventory/equipment tracking) or neither. Included in the Calendar page's
   search box (guest name or room number) and in `TimeGrid`'s block subtitle
   when present.
-- **CSV export**: `src/utils/csv.js` (`bookingsToCsvRows`/`toCsvContent`/
+- **CSV export**: `admin/src/utils/csv.js` (`bookingsToCsvRows`/`toCsvContent`/
   `downloadCsv`) is shared by the Statistics page's date-range export and the
   Calendar page's export button, which exports whatever's currently visible
   there — respecting the status chips, therapist/room filters, and search box
@@ -171,7 +223,7 @@ application-layer logic in the old Laravel app now lives either in
   `calendar`, `therapists`, `rooms`, `treatments`, `products`, `statistics`,
   `users`, `settings` (Dashboard has no gate — every authenticated user lands
   there).
-  `src/utils/permissions.js` defines the resource list and
+  `admin/src/utils/permissions.js` defines the resource list and
   `hasPermission(user, resource, level)`; `AuthContext` exposes it as
   `can(resource, level)`. `App.jsx` gates routes with it and `Layout.jsx`
   filters the sidebar with it — this is UI-only enforcement, consistent with
@@ -199,30 +251,30 @@ application-layer logic in the old Laravel app now lives either in
   it with `supabase functions deploy admin-users` — `SUPABASE_URL`,
   `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected
   automatically by the Edge Functions runtime, no manual secret needed.
-  `src/services/api.js`'s `adminUserAPI` wraps `supabase.functions.invoke`
+  `admin/src/services/api.js`'s `adminUserAPI` wraps `supabase.functions.invoke`
   for this; `Users.jsx`'s "Create User" button and the "Reset password…"
   control in its edit modal are the only callers. Self-service password
   changes (any user changing their *own* password) don't need any of this —
   `authAPI.updatePassword` just calls `supabase.auth.updateUser({ password })`
-  with the anon key, used by `src/pages/Profile.jsx` (reachable by clicking
+  with the anon key, used by `admin/src/pages/Profile.jsx` (reachable by clicking
   your own avatar in the sidebar), which also lets a user edit their own
   name and see (read-only) their permission matrix.
 
-**`src/services/api.js`** wraps `supabase-js` calls behind the same
+**`admin/src/services/api.js`** wraps `supabase-js` calls behind the same
 shape the old axios client used (`{ data }` on success, thrown `Error` with
 `.response.data.message` on failure). This was intentional so the page
 components didn't need to change when the backend did — keep that contract
 if you touch this file, since every page's error handling (`error.response?.data?.message`)
 depends on it.
 
-**`src/contexts/AuthContext.jsx`** wraps Supabase Auth
+**`admin/src/contexts/AuthContext.jsx`** wraps Supabase Auth
 (`signInWithPassword`/`signUp`/`signOut`) and additionally checks
 `profiles.is_active`, signing the user back out if their account has been
 deactivated — Supabase Auth alone doesn't know about that flag.
 
-## Frontend structure
+## Admin app frontend structure
 
-- `src/pages/` — one file per route (Calendar, Dashboard, Products,
+- `admin/src/pages/` — one file per route (Calendar, Dashboard, Products,
   Statistics, Users, Profile, Login, Register), wired up in `App.jsx`.
   `Settings.jsx` is one route (`/settings`) with client-side tabs, not
   separate routes — Opening Hours (new), plus Therapists/Rooms/Treatments
@@ -232,22 +284,23 @@ deactivated — Supabase Auth alone doesn't know about that flag.
   though there's one shared nav entry and route now.
   `Calendar.jsx` contains the calendar page (state, data fetching, move/resize
   confirmations) and the booking create/edit modal. The calendar itself is
-  hand-built — no calendar library — in `src/components/calendar/`:
+  hand-built — no calendar library — in `admin/src/components/calendar/`:
   `TimeGrid.jsx` (Day-by-room and Week views, pointer-event drag to move /
   resize, click-to-create), `MonthGrid.jsx` (month overview, HTML5 drag onto
   another day), `BookingPanel.jsx` (selected-booking details + quick actions)
   and `calendarUtils.js` (date helpers, status colours, overlap lanes).
-- `src/services/api.js` — all Supabase data access, grouped by resource
+- `admin/src/services/api.js` — all Supabase data access, grouped by resource
   (`bookingAPI`, `therapistAPI`, `roomAPI`, `treatmentAPI`, `productAPI`,
   `statisticsAPI`, `authAPI`).
-- `src/lib/supabaseClient.js` — the single `supabase-js` client instance,
+- `admin/src/lib/supabaseClient.js` — the single `supabase-js` client instance,
   configured from `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`.
-- `src/contexts/AuthContext.jsx` — session state + login/register/logout,
+- `admin/src/contexts/AuthContext.jsx` — session state + login/register/logout,
   consumed via the `useAuth()` hook.
 
 ## Environment
 
-`.env` (gitignored, see `.env.example`):
+Both `admin/.env` and `menu/.env` (gitignored, see each app's `.env.example`)
+point at the same Supabase project:
 
 ```
 VITE_SUPABASE_URL=

@@ -1,5 +1,11 @@
 {
+  "redirects": [
+    { "source": "/", "destination": "/backoffice", "permanent": false }
+  ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/backoffice", "destination": "/backoffice/index.html" },
+    { "source": "/backoffice/(.*)", "destination": "/backoffice/index.html" },
+    { "source": "/treatments", "destination": "/treatments/index.html" },
+    { "source": "/treatments/(.*)", "destination": "/treatments/index.html" }
   ]
 }
